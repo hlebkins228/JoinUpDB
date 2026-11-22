@@ -27,7 +27,4 @@ docs/**
 .gomodcache
 .gomodcache/**
 
-config.yaml
-mongodb-keyfile
-package-lock.json
-*.run.xml
+ign_*

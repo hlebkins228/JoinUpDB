@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -57,7 +58,9 @@ func ReadConfig() (Config, error) {
 		return Config{}, fmt.Errorf("unmarshal %s: %w", ConfigPath, err)
 	}
 
-	fmt.Println(cfg)
+	if secret := os.Getenv("JWT_SECRET"); secret != "" {
+		cfg.JWT.Secret = secret
+	}
 
 	if cfg.JWT.Secret == "" {
 		return Config{}, fmt.Errorf("%s: jwt.secret is required", ConfigPath)
@@ -97,7 +100,7 @@ func ReadDbConnectionConfig() string {
 		panic("no `POSTGRES_HOST` env var")
 	}
 
-	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, password, host, port, dbName)
+	return fmt.Sprintf("postgres://%s@%s:%s/%s?sslmode=disable", url.UserPassword(user, password), host, port, dbName)
 }
 
 func ReadMongoConnectionConfig() string {

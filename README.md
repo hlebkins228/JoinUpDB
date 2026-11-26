@@ -335,3 +335,30 @@ make -C app swagger
 ```
 
 `make -C app swagger` сверяет сгенерированный код с YAML и проверяет спецификацию и примеры через Redocly CLI. После успешной проверки перезапустите сервер командой `make -C app run_server`.
+
+## Лабораторная работа №4. Маршрутизация через NGINX
+
+Из корня репозитория с установленным Docker Compose v2 выполните:
+
+```bash
+docker compose up --build -d
+```
+
+Compose поднимает PostgreSQL, применяет миграции и запускает API с ролью `joinup_user`. NGINX доступен на `http://127.0.0.1:8080`. Если порт занят, задайте `JOINUP_PORT=8090` перед командой запуска. Данные PostgreSQL сохраняются в томе `postgres_data`.
+
+| Маршрут | Назначение |
+| --- | --- |
+| `/` и `/reserved/` | Приветственная страница с иллюстрациями WebLab №1 |
+| `/api/v1/*` и `/api/v2/*` | REST API обеих версий |
+| `/api/v2/docs` | Swagger UI для API v2 |
+| `/legacy` | React SPA, использующая API v1 на том же адресе |
+| `/documentation` | Этот README в формате Markdown |
+| `/admin` | Adminer для PostgreSQL |
+| `/management` | Ссылки на страницы и API |
+| `/status` | Счётчики соединений и запросов NGINX |
+| `/health` | HTTP 200, пока NGINX принимает запросы |
+| `/ready` | HTTP 200, когда API запущено и PostgreSQL отвечает, иначе HTTP 503 |
+
+В Adminer выберите **PostgreSQL** и укажите сервер `db`, пользователя `postgres`, базу `join_up` и пароль `postgres`. Если перед первым запуском задана переменная `POSTGRES_PASSWORD`, введите её значение. NGINX публикуется только на `127.0.0.1`. Adminer, Go API и PostgreSQL доступны контейнерам через сеть Compose и не публикуют собственные порты на хосте.
+
+При запуске API генерирует секрет JWT. Чтобы токены сохраняли силу после перезапуска, укажите постоянное значение `JWT_SECRET` в `.env` рядом с `compose.yaml`. Для выбора адресов и карт в SPA задайте `VITE_YANDEX_MAPS_API_KEY` и `VITE_YANDEX_SUGGEST_API_KEY` в том же файле перед сборкой.

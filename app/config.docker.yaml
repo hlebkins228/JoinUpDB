@@ -1,0 +1,3 @@
+db: postgres
+logging:
+  type: prod

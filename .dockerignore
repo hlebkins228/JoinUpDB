@@ -1,0 +1,9 @@
+**
+!nginx/
+!nginx/Dockerfile
+!nginx/default.conf
+!static/
+!static/*.html
+!images/
+!images/**
+!README.md

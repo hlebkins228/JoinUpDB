@@ -12,11 +12,9 @@ type v2Operations struct {
 	createEvent         echo.HandlerFunc
 	getEvent            echo.HandlerFunc
 	replaceEvent        echo.HandlerFunc
-	patchEvent          echo.HandlerFunc
 	deleteEvent         echo.HandlerFunc
-	putEventCategory    echo.HandlerFunc
-	createEventImage    echo.HandlerFunc
-	putParticipation    echo.HandlerFunc
+	addEventCategories  echo.HandlerFunc
+	createParticipation echo.HandlerFunc
 	deleteParticipation echo.HandlerFunc
 	listReviews         echo.HandlerFunc
 	createReview        echo.HandlerFunc
@@ -33,24 +31,22 @@ type v2Operations struct {
 func registerV2(e *echo.Echo, handlers v2Operations, auth echo.MiddlewareFunc, requests *v2Requests) {
 	group := e.Group(v2Prefix)
 	group.Add("GET", "/categories", handlers.listCategories)
-	group.Add("GET", "/events", handlers.listEvents)
-	group.Add("POST", "/events", handlers.createEvent, auth, requests.validate("application/json", "#/components/schemas/EventCreate", true, 422, 400))
-	group.Add("GET", "/events/:id", handlers.getEvent)
-	group.Add("PUT", "/events/:id", handlers.replaceEvent, auth, requests.validate("application/json", "#/components/schemas/EventReplace", true, 422, 400))
-	group.Add("PATCH", "/events/:id", handlers.patchEvent, auth, requests.validate("application/merge-patch+json", "#/components/schemas/EventPatch", true, 422, 415))
-	group.Add("DELETE", "/events/:id", handlers.deleteEvent, auth)
-	group.Add("PUT", "/events/:id/categories/:categoryId", handlers.putEventCategory, auth)
-	group.Add("POST", "/events/:id/images", handlers.createEventImage, auth, requests.validate("multipart/form-data", "#/components/schemas/ImageUpload", true, 422, 400))
-	group.Add("PUT", "/events/:id/participants/me", handlers.putParticipation, auth)
-	group.Add("DELETE", "/events/:id/participants/me", handlers.deleteParticipation, auth)
-	group.Add("GET", "/events/:id/reviews", handlers.listReviews)
-	group.Add("POST", "/events/:id/reviews", handlers.createReview, auth, requests.validate("application/json", "#/components/schemas/ReviewCreate", true, 400, 400))
-	group.Add("POST", "/images", handlers.createImage, auth, requests.validate("multipart/form-data", "#/components/schemas/ImageUpload", true, 400, 400))
-	group.Add("GET", "/images/:id", handlers.getImage)
-	group.Add("POST", "/tokens", handlers.createToken, requests.validate("application/json", "#/components/schemas/Credentials", false, 422, 400, "login", "password"))
-	group.Add("POST", "/users", handlers.createUser, requests.validate("application/json", "#/components/schemas/UserCreate", true, 422, 400))
-	group.Add("PUT", "/users/me", handlers.replaceCurrentUser, auth, requests.validate("application/json", "#/components/schemas/UserReplace", true, 422, 400))
-	group.Add("GET", "/users/me/events", handlers.listCreatedEvents, auth)
-	group.Add("GET", "/users/me/participations", handlers.listJoinedEvents, auth)
-	group.Add("GET", "/users/:id", handlers.getUser, auth)
+	group.Add("GET", "/event", handlers.listEvents)
+	group.Add("POST", "/event", handlers.createEvent, auth, requests.validate("application/json", "#/components/schemas/EventCreate", 422, 400))
+	group.Add("GET", "/event/:id", handlers.getEvent)
+	group.Add("PUT", "/event/:id", handlers.replaceEvent, auth, requests.validate("application/json", "#/components/schemas/EventReplace", 422, 400))
+	group.Add("DELETE", "/event/:id", handlers.deleteEvent, auth)
+	group.Add("POST", "/event/:id/categories", handlers.addEventCategories, auth, requests.validate("application/json", "#/components/schemas/EventCategories", 422, 400))
+	group.Add("POST", "/event/:id/participants", handlers.createParticipation, auth)
+	group.Add("DELETE", "/event/:id/participants", handlers.deleteParticipation, auth)
+	group.Add("GET", "/event/:id/reviews", handlers.listReviews)
+	group.Add("POST", "/event/:id/reviews", handlers.createReview, auth, requests.validate("application/json", "#/components/schemas/ReviewCreate", 422, 400))
+	group.Add("POST", "/image", handlers.createImage, auth, requests.validate("multipart/form-data", "#/components/schemas/ImageUpload", 422, 400))
+	group.Add("GET", "/image/:id", handlers.getImage)
+	group.Add("POST", "/token", handlers.createToken, requests.validate("application/json", "#/components/schemas/Credentials", 422, 400))
+	group.Add("POST", "/user", handlers.createUser, requests.validate("application/json", "#/components/schemas/UserCreate", 422, 400))
+	group.Add("PUT", "/user/me", handlers.replaceCurrentUser, auth, requests.validate("application/json", "#/components/schemas/UserReplace", 422, 400))
+	group.Add("GET", "/user/me/event", handlers.listCreatedEvents, auth)
+	group.Add("GET", "/user/me/participations", handlers.listJoinedEvents, auth)
+	group.Add("GET", "/user/:id", handlers.getUser, auth)
 }

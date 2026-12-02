@@ -16,7 +16,7 @@ type EventService interface {
 	ListCreatedEvents(ctx context.Context, userID int) ([]*models.Event, error)
 	ListJoinedEvents(ctx context.Context, userID int) ([]*models.Event, error)
 	UploadEventImage(ctx context.Context, eventID int, name string, data []byte) (int, error)
-	AddEventCategory(ctx context.Context, eventID, categoryID int) error
+	AddEventCategories(ctx context.Context, eventID int, categoryIDs []int) error
 	ListCategories(ctx context.Context) ([]*models.Category, error)
 }
 

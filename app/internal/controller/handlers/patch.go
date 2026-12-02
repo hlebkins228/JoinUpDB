@@ -17,7 +17,11 @@ import (
 func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	mediaType, _, err := mime.ParseMediaType(c.Request().Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/merge-patch+json" {
-		return c.JSON(http.StatusUnsupportedMediaType, dto.Msg{Msg: "expected application/merge-patch+json"})
+		status := http.StatusUnsupportedMediaType
+		if apiVersion(c) == "v2" {
+			status = http.StatusBadRequest
+		}
+		return c.JSON(status, dto.Msg{Msg: "expected application/merge-patch+json"})
 	}
 	var patch map[string]json.RawMessage
 	decoder := json.NewDecoder(c.Request().Body)
@@ -35,7 +39,13 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	var fields dto.UpdateEventRequest
 	decoder = json.NewDecoder(bytes.NewReader(patchData))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&fields); err != nil {
+	var targetFields any = &fields
+	imageField := "image_id"
+	if apiVersion(c) == "v2" {
+		targetFields = &dto.UpdateEventRequestV2{}
+		imageField = "avatar_id"
+	}
+	if err := decoder.Decode(targetFields); err != nil {
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
 	}
 	id, err := strconv.Atoi(c.Param("id"))
@@ -64,7 +74,7 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	current := map[string]any{
 		"name": event.Name, "desc": event.Desc, "event_time": event.EventTime,
 		"telegram_chat_url": event.TelegramChatURL, "city": event.City,
-		"location": event.Location, "image_id": event.ImageID, "category_ids": categoryIDs,
+		"location": event.Location, imageField: event.ImageID, "category_ids": categoryIDs,
 	}
 	data, err := json.Marshal(current)
 	if err != nil {

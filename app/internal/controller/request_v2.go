@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"io"
 	"mime"
-	"net/http"
 
 	"github.com/labstack/echo/v5"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -42,32 +41,21 @@ func newV2Requests() *v2Requests {
 	return &v2Requests{compiler: compiler}
 }
 
-func (r *v2Requests) validate(mediaType, ref string, required bool, invalidStatus, mediaStatus int, headerCredentials ...string) echo.MiddlewareFunc {
+func (r *v2Requests) validate(mediaType, ref string, invalidStatus, bodyStatus int) echo.MiddlewareFunc {
 	schema := r.compiler.MustCompile(specificationURL + ref)
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			request := c.Request()
-			if !required {
-				for _, header := range headerCredentials {
-					if request.Header.Get(header) != "" {
-						return next(c)
-					}
-				}
-				if request.Body == http.NoBody {
-					return next(c)
-				}
-			}
-
 			actualMediaType, _, err := mime.ParseMediaType(request.Header.Get(echo.HeaderContentType))
 			if err != nil || actualMediaType != mediaType {
-				return c.JSON(mediaStatus, dto.Msg{Msg: "expected " + mediaType})
+				return c.JSON(bodyStatus, dto.Msg{Msg: "expected " + mediaType})
 			}
 
 			var value any
 			if mediaType == "multipart/form-data" {
 				form, err := c.MultipartForm()
 				if err != nil {
-					return c.JSON(http.StatusBadRequest, dto.Msg{Msg: "invalid multipart form"})
+					return c.JSON(bodyStatus, dto.Msg{Msg: "invalid multipart form"})
 				}
 				fields := make(map[string]any, len(form.File)+len(form.Value))
 				for name := range form.Value {
@@ -85,7 +73,7 @@ func (r *v2Requests) validate(mediaType, ref string, required bool, invalidStatu
 				var body bytes.Buffer
 				value, err = jsonschema.UnmarshalJSON(io.TeeReader(request.Body, &body))
 				if err != nil {
-					return c.JSON(http.StatusBadRequest, dto.Msg{Msg: "expected one JSON document"})
+					return c.JSON(bodyStatus, dto.Msg{Msg: "expected one JSON document"})
 				}
 				_ = request.Body.Close()
 				request.Body = io.NopCloser(bytes.NewReader(body.Bytes()))

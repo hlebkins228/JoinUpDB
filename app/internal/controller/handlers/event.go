@@ -3,6 +3,7 @@ package handlers
 import (
 	"JoinUp/internal/controller/dto"
 	"JoinUp/internal/exceptions"
+	"JoinUp/internal/models"
 	"JoinUp/internal/utils"
 	"context"
 	"errors"
@@ -106,7 +107,11 @@ func (h *EventHandler) GetEvent(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.EventFromModel(event))
+	response := dto.EventFromModel(event)
+	if apiVersion(c) == "v2" {
+		return c.JSON(http.StatusOK, dto.EventResponseV2{EventDetails: response.EventDetails, AvatarID: response.ImageID})
+	}
+	return c.JSON(http.StatusOK, response)
 }
 
 // SearchEvents godoc
@@ -156,7 +161,19 @@ func (h *EventHandler) SearchEvents(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.EventsFromModels(resp))
+	return sendEvents(c, resp)
+}
+
+func sendEvents(c *echo.Context, events []*models.Event) error {
+	response := dto.EventsFromModels(events)
+	if apiVersion(c) == "v2" {
+		items := make([]dto.EventResponseV2, 0, len(events))
+		for _, event := range response.Events {
+			items = append(items, dto.EventResponseV2{EventDetails: event.EventDetails, AvatarID: event.ImageID})
+		}
+		return c.JSON(http.StatusOK, map[string][]dto.EventResponseV2{"events": items})
+	}
+	return c.JSON(http.StatusOK, response)
 }
 
 // ListCreatedEvents godoc
@@ -180,7 +197,7 @@ func (h *EventHandler) ListCreatedEvents(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.EventsFromModels(resp))
+	return sendEvents(c, resp)
 }
 
 // ListJoinedEvents godoc
@@ -204,7 +221,7 @@ func (h *EventHandler) ListJoinedEvents(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.EventsFromModels(resp))
+	return sendEvents(c, resp)
 }
 
 // ListCategories godoc
@@ -246,7 +263,15 @@ func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 	}
 
 	var req dto.UpdateEventRequest
-	if err := c.Bind(&req); err != nil {
+	if apiVersion(c) == "v2" {
+		var body dto.UpdateEventRequestV2
+		err = c.Bind(&body)
+		req = body.UpdateEventRequest
+		req.ImageID = body.AvatarID
+	} else {
+		err = c.Bind(&req)
+	}
+	if err != nil {
 		h.logger.Info("error on update event: bind error", zap.Error(err))
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
 	}
@@ -482,11 +507,6 @@ func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 // @Security BearerAuth
 // @Router /api/v1/events/{id}/categories/{categoryId} [put]
 func (h *EventHandler) AddEventCategory(c *echo.Context) error {
-	userID, role, err := h.UserFromContext(c)
-	if userID == nil || role == "" || err != nil {
-		return err
-	}
-
 	var req dto.AddEventCategoryRequest
 	if err := c.Bind(&req); err != nil {
 		h.logger.Info("error on add event category: bind error", zap.Error(err))
@@ -497,11 +517,34 @@ func (h *EventHandler) AddEventCategory(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	if status, err := h.checkPerms(c, req.EventID, *userID, role); !status {
+	return h.addEventCategories(c, req.EventID, []int{req.CategoryID})
+}
+
+func (h *EventHandler) AddEventCategories(c *echo.Context) error {
+	var req struct {
+		EventID     int   `param:"id" json:"-" validate:"gte=1"`
+		CategoryIDs []int `json:"categoryIds"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
+	}
+	if err := c.Validate(&req); err != nil {
+		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
+	}
+	return h.addEventCategories(c, req.EventID, req.CategoryIDs)
+}
+
+func (h *EventHandler) addEventCategories(c *echo.Context, eventID int, categoryIDs []int) error {
+	userID, role, err := h.UserFromContext(c)
+	if userID == nil || role == "" || err != nil {
 		return err
 	}
 
-	err = h.eventSvc.AddEventCategory(c.Request().Context(), req.EventID, req.CategoryID)
+	if status, err := h.checkPerms(c, eventID, *userID, role); !status {
+		return err
+	}
+
+	err = h.eventSvc.AddEventCategories(c.Request().Context(), eventID, categoryIDs)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		if apiVersion(c) == "v2" {
 			return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})

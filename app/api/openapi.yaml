@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: JoinUp public REST API
   version: 2.0.0
+  description: >
+    Нечитаемое тело запроса (включая некорректный JSON) или неверный Content-Type дают 400.
+    Нарушение схемы тела или некорректный id в пути дают 422. Ошибка аутентификации даёт 401.
 servers:
 - url: /api/v2
   description: Локальный сервер
@@ -23,31 +26,13 @@ tags:
 security:
 - bearerAuth: []
 paths:
-  /tokens:
+  /token:
     post:
       tags:
       - tokens
       summary: Получить JWT
-      description: 'Выдаёт JWT со сроком действия 2 часа. Это выдача учётных данных, а не создание серверной сессии.
-        Cache-Control: no-store. Токен передаётся в Authorization: Bearer; выход из SPA удаляет его локально.
-        Для входа передайте оба заголовка login и password либо JSON credentials.
-        Если задан хотя бы один непустой заголовок login/password, оба значения берутся из заголовков, JSON игнорируется.'
+      description: Передайте логин и пароль в JSON. Токен действует два часа.
       operationId: createToken
-      parameters:
-      - name: login
-        in: header
-        required: false
-        description: Логин; передаётся вместе с заголовком password вместо JSON.
-        schema:
-          type: string
-          minLength: 1
-      - name: password
-        in: header
-        required: false
-        description: Пароль; передаётся вместе с заголовком login вместо JSON.
-        schema:
-          type: string
-          minLength: 1
       responses:
         '200':
           description: Операция выполнена
@@ -64,18 +49,17 @@ paths:
                 type: string
                 const: no-store
               example: no-store
+        '422':
+          $ref: '#/components/responses/Error422'
         '400':
           $ref: '#/components/responses/Error400'
         '401':
           $ref: '#/components/responses/Error401'
-        '422':
-          $ref: '#/components/responses/Error422'
         '500':
           $ref: '#/components/responses/Error500'
       security: []
       requestBody:
-        required: false
-        description: Обязателен, если учётные данные не переданы в заголовках login/password.
+        required: true
         content:
           application/json:
             schema:
@@ -83,7 +67,7 @@ paths:
             example:
               login: anna
               password: example-password
-  /users:
+  /user:
     post:
       tags:
       - users
@@ -104,11 +88,9 @@ paths:
               description: URI созданного ресурса
               schema:
                 type: string
-              example: /api/v2/users/1
+              example: /api/v2/user/1
         '400':
           $ref: '#/components/responses/Error400'
-        '404':
-          $ref: '#/components/responses/Error404'
         '409':
           $ref: '#/components/responses/Error409'
         '422':
@@ -128,7 +110,7 @@ paths:
               city: Москва
               login: anna
               password: example-password
-  /users/{id}:
+  /user/{id}:
     get:
       tags:
       - users
@@ -152,10 +134,9 @@ paths:
                 created_at: '2026-11-12T09:00:00Z'
                 created_events_count: 1
                 joined_events_count: 0
-                organizer_rating: null
-                organizer_reviews_count: 0
-        '400':
-          $ref: '#/components/responses/Error400'
+                image_id: 3
+                organizer_rating: 4.5
+                organizer_reviews_count: 2
         '404':
           $ref: '#/components/responses/Error404'
         '422':
@@ -174,12 +155,12 @@ paths:
           type: integer
           minimum: 1
         example: 1
-  /users/me:
+  /user/me:
     put:
       tags:
       - users
       summary: Заменить редактируемые поля своего профиля
-      description: Пользователь определяется по JWT. name, age и city обязательны. Пропущенные avatar_id и telegram_login
+      description: Пользователь определяется по JWT. name, age и city обязательны. Пропущенные image_id и telegram_login
         очищаются. Логин, пароль и роль этим методом не изменяются.
       operationId: replaceCurrentUser
       responses:
@@ -205,7 +186,8 @@ paths:
               name: Анна
               age: 25
               city: Москва
-  /users/me/events:
+              image_id: 3
+  /user/me/event:
     get:
       tags:
       - events
@@ -232,7 +214,7 @@ paths:
                     longitude: 37.6
                   desc: Встреча в парке
                   id: 1
-                  creator_id: 1
+                  image_id: 4
                   created_at: '2026-11-12T09:00:00Z'
                   updated_at: '2026-11-12T09:00:00Z'
                   deleted: false
@@ -245,7 +227,7 @@ paths:
           $ref: '#/components/responses/Error500'
         '401':
           $ref: '#/components/responses/Error401'
-  /users/me/participations:
+  /user/me/participations:
     get:
       tags:
       - events
@@ -287,7 +269,7 @@ paths:
         '500':
           $ref: '#/components/responses/Error500'
       security: []
-  /events:
+  /event:
     get:
       tags:
       - events
@@ -352,7 +334,7 @@ paths:
       - events
       summary: Создать событие и локацию
       description: Дата должна быть в будущем. Создание события и локации выполняется атомарно. Организатор определяется
-        по JWT. Категории и обложка назначаются отдельными запросами.
+        по JWT. Обложку можно указать при создании и редактировании через image_id.
       operationId: createEvent
       responses:
         '201':
@@ -368,7 +350,7 @@ paths:
               description: URI созданного ресурса
               schema:
                 type: string
-              example: /api/v2/events/1
+              example: /api/v2/event/1
         '400':
           $ref: '#/components/responses/Error400'
         '404':
@@ -391,7 +373,7 @@ paths:
               city: Москва
               location: *id005
               desc: Встреча в парке
-  /events/{id}:
+  /event/{id}:
     get:
       tags:
       - events
@@ -407,8 +389,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Event'
               example: *id001
-        '400':
-          $ref: '#/components/responses/Error400'
         '404':
           $ref: '#/components/responses/Error404'
         '422':
@@ -453,46 +433,9 @@ paths:
               city: Москва
               location: *id005
               desc: Встреча в парке
+              image_id: 4
               category_ids:
               - 1
-      parameters:
-      - *id006
-    patch:
-      tags:
-      - events
-      summary: Частично изменить событие
-      description: JSON Merge Patch (RFC 7396). Пропущенные поля сохраняются, вложенная location объединяется рекурсивно,
-        массив category_ids заменяется целиком. null очищает необязательное поле; удаление обязательного поля отклоняется.
-        id, creator_id, created_at, deleted и прочие серверные поля запрещены. Доступно автору и администратору.
-        Изменения сохраняются одной транзакцией; конкурентные изменения без If-Match могут перезаписываться.
-      operationId: patchEvent
-      responses:
-        '204':
-          description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
-        '415':
-          $ref: '#/components/responses/Error415'
-        '422':
-          $ref: '#/components/responses/Error422'
-        '500':
-          $ref: '#/components/responses/Error500'
-        '401':
-          $ref: '#/components/responses/Error401'
-      requestBody:
-        required: true
-        content:
-          application/merge-patch+json:
-            schema:
-              $ref: '#/components/schemas/EventPatch'
-            example:
-              name: Обновлённая встреча
-              location:
-                name: Главный вход
       parameters:
       - *id006
     delete:
@@ -505,8 +448,6 @@ paths:
       responses:
         '204':
           description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
         '403':
           $ref: '#/components/responses/Error403'
         '404':
@@ -519,19 +460,17 @@ paths:
           $ref: '#/components/responses/Error401'
       parameters:
       - *id006
-  /events/{id}/participants/me:
-    put:
+  /event/{id}/participants:
+    post:
       tags:
       - participants
       summary: Записаться на событие
       description: Записаться на событие. Текущий пользователь определяется по JWT. Повторный запрос с уже достигнутым
         состоянием возвращает 204. Запись разрешена до времени события; отсутствие самого события — 404.
-      operationId: putParticipation
+      operationId: createParticipation
       responses:
         '204':
           description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
         '404':
           $ref: '#/components/responses/Error404'
         '422':
@@ -552,8 +491,6 @@ paths:
       responses:
         '204':
           description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
         '404':
           $ref: '#/components/responses/Error404'
         '422':
@@ -564,14 +501,14 @@ paths:
           $ref: '#/components/responses/Error401'
       parameters:
       - *id006
-  /events/{id}/categories/{categoryId}:
-    put:
+  /event/{id}/categories:
+    post:
       tags:
       - categories
-      summary: Назначить категорию событию
+      summary: Добавить категории к событию
       description: Для автора или администратора будущего события. Повторное назначение возвращает 204. Полный набор
-        категорий заменяется через PUT или PATCH события, включая очистку массивом [].
-      operationId: putEventCategory
+        категорий заменяется через PUT события, включая очистку массивом [].
+      operationId: addEventCategories
       responses:
         '204':
           description: Операция выполнена
@@ -589,19 +526,21 @@ paths:
           $ref: '#/components/responses/Error401'
       parameters:
       - *id006
-      - name: categoryId
-        in: path
+      requestBody:
         required: true
-        description: Идентификатор категории
-        schema: *id004
-        example: 1
-  /images:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCategories'
+            example:
+              categoryIds: [1, 2]
+  /image:
     post:
       tags:
       - images
       summary: Загрузить изображение
-      description: Файл в multipart-поле image. Возвращённый идентификатор назначается аватару через PUT /users/me
-        или обложке через PUT/PATCH события.
+      description: Файл в multipart-поле image. Возвращённый идентификатор назначается аватару через PUT /user/me
+        или обложке через PUT события.
       operationId: createImage
       responses:
         '201':
@@ -617,50 +556,11 @@ paths:
               description: URI созданного ресурса
               schema:
                 type: string
-              example: /api/v2/images/1
-        '400':
-          $ref: '#/components/responses/Error400'
-        '500':
-          $ref: '#/components/responses/Error500'
-        '401':
-          $ref: '#/components/responses/Error401'
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ImageUpload'
-  /events/{id}/images:
-    post:
-      tags:
-      - images
-      summary: Загрузить и назначить обложку события
-      description: Для автора или администратора будущего события. Создаёт новое изображение и атомарно назначает
-        его обложкой. Повторный POST создаёт новое изображение.
-      operationId: createEventImage
-      responses:
-        '201':
-          description: Ресурс создан
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ResourceID'
-              example:
-                id: 1
-          headers:
-            Location:
-              description: URI созданного ресурса
-              schema:
-                type: string
-              example: /api/v2/images/1
-        '400':
-          $ref: '#/components/responses/Error400'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
+              example: /api/v2/image/1
         '422':
           $ref: '#/components/responses/Error422'
+        '400':
+          $ref: '#/components/responses/Error400'
         '500':
           $ref: '#/components/responses/Error500'
         '401':
@@ -671,9 +571,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/ImageUpload'
-      parameters:
-      - *id006
-  /images/{id}:
+  /image/{id}:
     get:
       tags:
       - images
@@ -688,8 +586,6 @@ paths:
               schema: {}
             image/*:
               schema: {}
-        '400':
-          $ref: '#/components/responses/Error400'
         '404':
           $ref: '#/components/responses/Error404'
         '422':
@@ -699,7 +595,7 @@ paths:
       security: []
       parameters:
       - *id006
-  /events/{id}/reviews:
+  /event/{id}/reviews:
     get:
       tags:
       - reviews
@@ -725,9 +621,9 @@ paths:
                   author:
                     id: 2
                     name: Иван
-                    avatar_id: null
-        '400':
-          $ref: '#/components/responses/Error400'
+                    image_id: null
+        '422':
+          $ref: '#/components/responses/Error422'
         '404':
           $ref: '#/components/responses/Error404'
         '500':
@@ -751,6 +647,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Review'
               example: *id007
+        '422':
+          $ref: '#/components/responses/Error422'
         '400':
           $ref: '#/components/responses/Error400'
         '403':
@@ -783,7 +681,7 @@ components:
   schemas:
     Location:
       type: object
-      properties: &id012
+      properties:
         name:
           type: string
           minLength: 1
@@ -813,10 +711,20 @@ components:
       properties:
         id: *id004
         name: *id002
-        avatar_id: *id004
+        image_id: *id004
       required:
       - id
       - name
+    EventCategories:
+      type: object
+      properties:
+        categoryIds:
+          type: array
+          items: *id004
+          minItems: 1
+      required:
+      - categoryIds
+      additionalProperties: false
     EventCreate:
       type: object
       properties:
@@ -852,8 +760,10 @@ components:
         city: *id009
         location: *id010
         telegram_chat_url: *id011
-        image_id: *id004
-        category_ids: &id013
+        image_id:
+          type: [integer, 'null']
+          minimum: 1
+        category_ids:
           type: array
           items: *id004
           uniqueItems: true
@@ -862,40 +772,6 @@ components:
       - event_time
       - city
       - location
-      additionalProperties: false
-    EventPatch:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 5
-          maxLength: 100
-        desc:
-          anyOf:
-          - *id002
-          - type: 'null'
-        event_time:
-          type: string
-          format: date-time
-        city:
-          type: string
-          minLength: 1
-        location:
-          type: object
-          properties: *id012
-          additionalProperties: false
-        telegram_chat_url:
-          anyOf:
-          - *id011
-          - type: 'null'
-        image_id:
-          anyOf:
-          - *id004
-          - type: 'null'
-        category_ids:
-          anyOf:
-          - *id013
-          - type: 'null'
       additionalProperties: false
     Event:
       type: object
@@ -906,9 +782,10 @@ components:
         city: *id009
         location: *id010
         telegram_chat_url: *id011
-        image_id: *id004
+        image_id:
+          type: [integer, 'null']
+          minimum: 1
         id: *id004
-        creator_id: *id004
         created_at: *id003
         updated_at: *id003
         creator:
@@ -925,7 +802,8 @@ components:
           type: boolean
       required:
       - id
-      - creator_id
+      - creator
+      - image_id
       - name
       - created_at
       - updated_at
@@ -968,7 +846,7 @@ components:
           type:
           - string
           - 'null'
-        avatar_id: &id018
+        image_id: &id018
           type:
           - integer
           - 'null'
@@ -997,7 +875,7 @@ components:
         age: *id015
         city: *id016
         telegram_login: *id017
-        avatar_id: *id018
+        image_id: *id018
       required:
       - name
       - age
@@ -1010,7 +888,7 @@ components:
         age: *id015
         city: *id016
         telegram_login: *id017
-        avatar_id: *id018
+        image_id: *id018
         id: *id004
         login: *id002
         role:
@@ -1023,6 +901,7 @@ components:
           type: integer
           minimum: 0
         organizer_rating:
+          description: Средняя оценка организатора по отзывам. При отсутствии отзывов возвращается null.
           type:
           - number
           - 'null'
@@ -1041,6 +920,7 @@ components:
       - created_at
       - created_events_count
       - joined_events_count
+      - image_id
       - organizer_rating
       - organizer_reviews_count
     Credentials:
@@ -1112,7 +992,7 @@ components:
           properties:
             id: *id004
             name: *id002
-            avatar_id:
+            image_id:
               type:
               - integer
               - 'null'
@@ -1120,7 +1000,7 @@ components:
           required:
           - id
           - name
-          - avatar_id
+          - image_id
       required:
       - id
       - event_id
@@ -1157,13 +1037,13 @@ components:
           example:
             msg: Некорректный запрос
     Error401:
-      description: Требуется действительный Bearer JWT
+      description: Неверные учётные данные или недействительный JWT
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
-            msg: Требуется действительный Bearer JWT
+            msg: Неверные учётные данные или недействительный JWT
     Error403:
       description: Недостаточно прав
       content:
@@ -1188,14 +1068,6 @@ components:
             $ref: '#/components/schemas/Error'
           example:
             msg: 'Конфликт: ресурс уже существует'
-    Error415:
-      description: Неподдерживаемый тип содержимого
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-          example:
-            msg: Неподдерживаемый тип содержимого
     Error422:
       description: Нарушены ограничения входных данных
       content:

@@ -345,24 +345,10 @@ func (r *EventRepo) AddEventCategory(ctx context.Context, eventID int, categoryI
 		return exceptions.ErrNotExists
 	}
 
-	var alreadyAdded bool
-	err = run.QueryRow(ctx, `
-		select exists(
-			select 1
-			from event_category
-			where event_id = $1 and category_id = $2
-		)
-	`, eventID, categoryID).Scan(&alreadyAdded)
-	if err != nil {
-		return err
-	}
-	if alreadyAdded {
-		return exceptions.ErrAlreadyExists
-	}
-
 	const query = `
 		insert into event_category (event_id, category_id)
 		values ($1, $2)
+		on conflict (event_id, category_id) do nothing
 	`
 
 	_, err = run.Exec(ctx, query, eventID, categoryID)

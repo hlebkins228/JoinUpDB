@@ -60,6 +60,9 @@ func (h *UserHandler) CreateUser(c *echo.Context) error {
 		return c.JSON(http.StatusConflict, dto.Msg{Msg: err.Error()})
 	}
 	if errors.Is(err, exceptions.ErrNotExists) {
+		if apiVersion(c) == "v2" {
+			return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
+		}
 		h.logger.Info("error on create user: reference not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
 	}
@@ -107,7 +110,14 @@ func (h *UserHandler) GetUser(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.UserFromModel(user))
+	profile := dto.UserFromModel(user)
+	if apiVersion(c) == "v2" {
+		return c.JSON(http.StatusOK, struct {
+			*dto.UserResponse
+			AvatarID *int `json:"avatar_id"`
+		}{profile, profile.AvatarID})
+	}
+	return c.JSON(http.StatusOK, profile)
 }
 
 // UpdateUser godoc
@@ -254,9 +264,10 @@ func (h *UserHandler) GetImage(c *echo.Context) error {
 // @Failure 500 {object} dto.Msg
 // @Router /api/v1/tokens [post]
 func (h *UserHandler) Auth(c *echo.Context) error {
-	req := dto.AuthRequest{
-		Login:    c.Request().Header.Get("login"),
-		Password: c.Request().Header.Get("password"),
+	var req dto.AuthRequest
+	if apiVersion(c) == "v1" {
+		req.Login = c.Request().Header.Get("login")
+		req.Password = c.Request().Header.Get("password")
 	}
 	if req.Login == "" && req.Password == "" {
 		if err := c.Bind(&req); err != nil {

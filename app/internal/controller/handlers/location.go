@@ -13,5 +13,9 @@ func apiVersion(c *echo.Context) string {
 }
 
 func resourceLocation(c *echo.Context, resource string, id int) string {
-	return "/api/" + apiVersion(c) + "/" + resource + "/" + strconv.Itoa(id)
+	version := apiVersion(c)
+	if version == "v2" {
+		resource = strings.TrimSuffix(resource, "s")
+	}
+	return "/api/" + version + "/" + resource + "/" + strconv.Itoa(id)
 }

@@ -24,16 +24,11 @@ type specification struct {
 }
 
 type operation struct {
-	ID         string `yaml:"operationId"`
-	Security   *[]map[string][]string
-	Responses  map[string]any
-	Parameters []struct {
-		Name string
-		In   string
-	}
-	Body struct {
-		Required bool
-		Content  map[string]struct {
+	ID        string `yaml:"operationId"`
+	Security  *[]map[string][]string
+	Responses map[string]any
+	Body      struct {
+		Content map[string]struct {
 			Schema struct {
 				Ref string `yaml:"$ref"`
 			}
@@ -92,26 +87,16 @@ func generate(data []byte) ([]byte, error) {
 				if content.Schema.Ref == "" {
 					return nil, fmt.Errorf("expected a request schema reference on %s", op.ID)
 				}
-				invalidStatus := 400
+				bodyStatus := 400
+				if _, badRequest := op.Responses["400"]; !badRequest && op.ID == "createToken" {
+					bodyStatus = 401
+				}
+				invalidStatus := bodyStatus
 				if _, ok := op.Responses["422"]; ok {
 					invalidStatus = 422
 				}
-				mediaStatus := 400
-				if _, ok := op.Responses["415"]; ok {
-					mediaStatus = 415
-				}
-				var headerNames []string
-				for _, parameter := range op.Parameters {
-					if parameter.In == "header" {
-						headerNames = append(headerNames, parameter.Name)
-					}
-				}
-				fmt.Fprintf(&routes, ", requests.validate(%q, %q, %t, %d, %d",
-					mediaType, content.Schema.Ref, op.Body.Required, invalidStatus, mediaStatus)
-				for _, header := range headerNames {
-					fmt.Fprintf(&routes, ", %q", header)
-				}
-				fmt.Fprint(&routes, ")")
+				fmt.Fprintf(&routes, ", requests.validate(%q, %q, %d, %d)",
+					mediaType, content.Schema.Ref, invalidStatus, bodyStatus)
 			}
 			fmt.Fprintln(&routes, ")")
 		}

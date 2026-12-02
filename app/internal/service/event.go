@@ -227,7 +227,13 @@ func (s *EventService) UploadEventImage(ctx context.Context, eventID int, name s
 	return imageID, s.uow.Commit(ctx)
 }
 
-func (s *EventService) AddEventCategory(ctx context.Context, eventID, categoryID int) error {
+func (s *EventService) AddEventCategories(ctx context.Context, eventID int, categoryIDs []int) error {
+	ctx, err := s.uow.BeginTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.uow.Rollback(ctx)
+
 	event, err := s.eventRepo.GetEvent(ctx, eventID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: no event with id = %d", exceptions.ErrNotFound, eventID)
@@ -239,17 +245,16 @@ func (s *EventService) AddEventCategory(ctx context.Context, eventID, categoryID
 		return fmt.Errorf("%w: event id = %d already passed", exceptions.ErrEventAlreadyPassed, eventID)
 	}
 
-	err = s.eventRepo.AddEventCategory(ctx, eventID, categoryID)
-	if errors.Is(err, exceptions.ErrNotFound) {
-		return fmt.Errorf("%w: no event with id = %d", exceptions.ErrNotFound, eventID)
+	for _, categoryID := range categoryIDs {
+		err := s.eventRepo.AddEventCategory(ctx, eventID, categoryID)
+		if errors.Is(err, exceptions.ErrNotExists) {
+			return fmt.Errorf("%w: category with id = %d not found", exceptions.ErrNotExists, categoryID)
+		}
+		if err != nil && !errors.Is(err, exceptions.ErrAlreadyExists) {
+			return err
+		}
 	}
-	if errors.Is(err, exceptions.ErrNotExists) {
-		return fmt.Errorf("%w: category with id = %d not found", exceptions.ErrNotExists, categoryID)
-	}
-	if errors.Is(err, exceptions.ErrAlreadyExists) {
-		return fmt.Errorf("%w: category id = %d already added to event id = %d", exceptions.ErrAlreadyExists, categoryID, eventID)
-	}
-	return err
+	return s.uow.Commit(ctx)
 }
 
 func (s *EventService) ListCategories(ctx context.Context) ([]*models.Category, error) {

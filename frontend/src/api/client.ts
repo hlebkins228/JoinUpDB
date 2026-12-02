@@ -2,7 +2,7 @@
 // (see vite.config.ts), so relative URLs are sufficient in both dev and prod.
 
 const ENV_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
-const API_PREFIX = '/api/v1';
+const API_PREFIX = '/api/v2';
 
 const TOKEN_KEY = 'joinup.token';
 
@@ -35,7 +35,7 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   rawHeaders?: Record<string, string>;
 }
 
-function buildUrl(
+export function apiUrl(
   path: string,
   searchParams?: RequestOptions['searchParams'],
 ): string {
@@ -109,7 +109,7 @@ export async function request<T>(
     }
   }
 
-  const res = await fetch(buildUrl(path, searchParams), {
+  const res = await fetch(apiUrl(path, searchParams), {
     ...rest,
     headers: finalHeaders,
     body: finalBody,

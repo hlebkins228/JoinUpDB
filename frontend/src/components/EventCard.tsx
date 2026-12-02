@@ -20,7 +20,6 @@ export function EventCard({
 }: EventCardProps) {
   const cover = imageUrl(event.image_id);
   const isPast = isPastDate(event.event_time);
-  const creator = event.creator ?? { id: event.creator_id, name: `#${event.creator_id}` };
   const membersCount = event.members?.length ?? 0;
 
   function openCard() {
@@ -66,7 +65,7 @@ export function EventCard({
       <div className="event-card-side">
         <div className="event-card-users">
           <span className="label">создатель</span>
-          <UserChip user={creator} onOpenUser={onOpenUser} />
+          <UserChip user={event.creator} onOpenUser={onOpenUser} />
           <span className="label">участники</span>
           {showParticipantUsers && membersCount > 0 ? (
             <div className="event-card-members">

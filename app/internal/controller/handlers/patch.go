@@ -14,6 +14,23 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
+// PatchEvent godoc
+// @Summary Partially update event
+// @Description Merges supplied fields into the event. Null removes an optional field.
+// @Tags events
+// @Accept application/merge-patch+json
+// @Produce json
+// @Param id path int true "Event ID"
+// @Param patch body object true "Event fields to update"
+// @Success 204
+// @Failure 400 {object} dto.Msg
+// @Failure 403 {object} dto.Msg
+// @Failure 404 {object} dto.Msg
+// @Failure 415 {object} dto.Msg
+// @Failure 422 {object} dto.Msg
+// @Failure 500 {object} dto.Msg
+// @Security BearerAuth
+// @Router /api/v1/events/{id} [patch]
 func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	mediaType, _, err := mime.ParseMediaType(c.Request().Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/merge-patch+json" {
@@ -39,13 +56,7 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	var fields dto.UpdateEventRequest
 	decoder = json.NewDecoder(bytes.NewReader(patchData))
 	decoder.DisallowUnknownFields()
-	var targetFields any = &fields
-	imageField := "image_id"
-	if apiVersion(c) == "v2" {
-		targetFields = &dto.UpdateEventRequestV2{}
-		imageField = "avatar_id"
-	}
-	if err := decoder.Decode(targetFields); err != nil {
+	if err := decoder.Decode(&fields); err != nil {
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
 	}
 	id, err := strconv.Atoi(c.Param("id"))
@@ -74,7 +85,7 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	current := map[string]any{
 		"name": event.Name, "desc": event.Desc, "event_time": event.EventTime,
 		"telegram_chat_url": event.TelegramChatURL, "city": event.City,
-		"location": event.Location, imageField: event.ImageID, "category_ids": categoryIDs,
+		"location": event.Location, "image_id": event.ImageID, "category_ids": categoryIDs,
 	}
 	data, err := json.Marshal(current)
 	if err != nil {

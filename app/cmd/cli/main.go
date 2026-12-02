@@ -15,6 +15,7 @@ import (
 )
 
 const defaultBaseURL = "http://localhost:8080"
+const apiPrefix = "/api/v2"
 
 type client struct {
 	baseURL    string
@@ -46,18 +47,7 @@ type eventLocation struct {
 	Address   string   `json:"address"`
 }
 
-type createEventRequest struct {
-	Name            string         `json:"name"`
-	Desc            string         `json:"desc,omitempty"`
-	EventTime       time.Time      `json:"event_time"`
-	TelegramChatURL string         `json:"telegram_chat_url,omitempty"`
-	City            string         `json:"city"`
-	Location        *eventLocation `json:"location"`
-	ImageID         *int           `json:"image_id,omitempty"`
-}
-
-type updateEventRequest struct {
-	ID              int            `json:"id"`
+type eventRequest struct {
 	Name            string         `json:"name"`
 	Desc            string         `json:"desc,omitempty"`
 	EventTime       time.Time      `json:"event_time"`
@@ -136,7 +126,7 @@ func authorize(c *client) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(http.MethodPost, c.baseURL+"/api/v1/tokens", bytes.NewReader(payload))
+	req, err := http.NewRequest(http.MethodPost, c.baseURL+apiPrefix+"/token", bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
@@ -204,10 +194,10 @@ func registerUser(c *client) error {
 		body["telegram_login"] = *telegramLogin
 	}
 	if avatarID != nil {
-		body["avatar_id"] = *avatarID
+		body["image_id"] = *avatarID
 	}
 
-	return c.sendJSON(http.MethodPost, "/api/v1/users", body, false)
+	return c.sendJSON(http.MethodPost, "/user", body, false)
 }
 
 func createEvent(c *client) error {
@@ -215,12 +205,12 @@ func createEvent(c *client) error {
 		return err
 	}
 
-	reqBody, err := promptEventPayload(nil)
+	reqBody, err := promptEventPayload()
 	if err != nil {
 		return err
 	}
 
-	return c.sendJSON(http.MethodPost, "/api/v1/events", reqBody, true)
+	return c.sendJSON(http.MethodPost, "/event", reqBody, true)
 }
 
 func getEvent(c *client) error {
@@ -233,7 +223,7 @@ func getEvent(c *client) error {
 		return err
 	}
 
-	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/api/v1/events/%d", c.baseURL, id), nil)
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s/event/%d", c.baseURL, apiPrefix, id), nil)
 	if err != nil {
 		return err
 	}
@@ -258,12 +248,12 @@ func updateEvent(c *client) error {
 		return err
 	}
 
-	reqBody, err := promptEventPayload(&id)
+	reqBody, err := promptEventPayload()
 	if err != nil {
 		return err
 	}
 
-	return c.sendJSON(http.MethodPut, fmt.Sprintf("/api/v1/events/%d", id), reqBody, true)
+	return c.sendJSON(http.MethodPut, fmt.Sprintf("/event/%d", id), reqBody, true)
 }
 
 func deleteEvent(c *client) error {
@@ -276,7 +266,7 @@ func deleteEvent(c *client) error {
 		return err
 	}
 
-	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/api/v1/events/%d", c.baseURL, id), nil)
+	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s%s/event/%d", c.baseURL, apiPrefix, id), nil)
 	if err != nil {
 		return err
 	}
@@ -302,7 +292,7 @@ func showToken(c *client) error {
 	return nil
 }
 
-func promptEventPayload(id *int) (any, error) {
+func promptEventPayload() (*eventRequest, error) {
 	name, err := promptString("Name", false)
 	if err != nil {
 		return nil, err
@@ -355,20 +345,7 @@ func promptEventPayload(id *int) (any, error) {
 		Address:   address,
 	}
 
-	if id != nil {
-		return updateEventRequest{
-			ID:              *id,
-			Name:            name,
-			Desc:            desc,
-			EventTime:       eventTime,
-			TelegramChatURL: telegramChatURL,
-			City:            city,
-			Location:        location,
-			ImageID:         imageID,
-		}, nil
-	}
-
-	return createEventRequest{
+	return &eventRequest{
 		Name:            name,
 		Desc:            desc,
 		EventTime:       eventTime,
@@ -385,7 +362,7 @@ func (c *client) sendJSON(method, path string, body any, withAuth bool) error {
 		return err
 	}
 
-	req, err := http.NewRequest(method, c.baseURL+path, bytes.NewReader(payload))
+	req, err := http.NewRequest(method, c.baseURL+apiPrefix+path, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}

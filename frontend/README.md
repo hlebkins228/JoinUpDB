@@ -27,7 +27,7 @@ The Vite dev server proxies any request to `/api/**` to the Go backend
 `VITE_API_PROXY=http://example.org` (see `.env.example`).
 
 In production the bundle is expected to be served from the same origin as
-the API, so all fetches use relative `/api/v1/...` URLs by default. Set
+the API, so all fetches use relative `/api/v2/...` URLs by default. Set
 `VITE_API_BASE_URL` if the frontend needs to point at a different host.
 
 `VITE_YANDEX_MAPS_API_KEY` is required for the address picker (event
@@ -71,8 +71,9 @@ src/
 ## API contract
 
 The OpenAPI 3.1 contract for `/api/v2` is [openapi.yaml](../app/api/openapi.yaml).
-The SPA uses resource routes under `/api/v1`: `/tokens`, `/users`, `/events`,
-`/categories`, `/images`, and nested event participants and reviews.
-Authentication uses `POST /tokens` with JSON credentials. Mutations use Bearer JWT.
+The SPA uses `/api/v2` routes, including `/token`, `/user`, `/event`,
+`/categories`, `/image`, and nested event participants and reviews.
+Authentication uses `POST /token` with JSON credentials and protected routes use Bearer JWT.
+Avatars and event covers are uploaded through `POST /image` and assigned via `image_id` when saving.
 The backend serves the contract at `/openapi.yaml` and Swagger UI at `/swagger/index.html`.
 See the root [README](../README.md) for local setup and a demonstration of both API versions.

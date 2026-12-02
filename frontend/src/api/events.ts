@@ -4,7 +4,6 @@ import type {
   Category,
   EventResponse,
   EventSearchParams,
-  ImageResponse,
   UpdateEventRequest,
 } from '../types';
 
@@ -36,7 +35,7 @@ function toCategory(raw: { id: number; name: string }): Category {
 export async function searchEvents(
   params: EventSearchParams = {},
 ): Promise<EventResponse[]> {
-  const data = await request<EventsListResponse>('/events', {
+  const data = await request<EventsListResponse>('/event', {
     method: 'GET',
     searchParams: {
       name: params.name,
@@ -50,14 +49,14 @@ export async function searchEvents(
 }
 
 export async function getJoinedEvents(): Promise<EventResponse[]> {
-  const data = await request<EventsListResponse>('/users/me/participations', {
+  const data = await request<EventsListResponse>('/user/me/participations', {
     method: 'GET',
   });
   return data.events ?? [];
 }
 
 export async function getCreatedEvents(): Promise<EventResponse[]> {
-  const data = await request<EventsListResponse>('/users/me/events', {
+  const data = await request<EventsListResponse>('/user/me/event', {
     method: 'GET',
   });
   return data.events ?? [];
@@ -71,11 +70,11 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getEvent(id: number): Promise<EventResponse> {
-  return request<EventResponse>(`/events/${id}`, { method: 'GET' });
+  return request<EventResponse>(`/event/${id}`, { method: 'GET' });
 }
 
 export async function createEvent(body: CreateEventRequest): Promise<{ id: number }> {
-  return request<{ id: number }>('/events', {
+  return request<{ id: number }>('/event', {
     method: 'POST',
     body,
   });
@@ -83,41 +82,30 @@ export async function createEvent(body: CreateEventRequest): Promise<{ id: numbe
 
 export async function updateEvent(body: UpdateEventRequest): Promise<void> {
   const { id, ...fields } = body;
-  await request<void>(`/events/${id}`, {
+  await request<void>(`/event/${id}`, {
     method: 'PUT',
     body: fields,
   });
 }
 
 export async function deleteEvent(id: number): Promise<void> {
-  await request<void>(`/events/${id}`, { method: 'DELETE' });
+  await request<void>(`/event/${id}`, { method: 'DELETE' });
 }
 
 export async function joinEvent(id: number): Promise<void> {
-  await request<void>(`/events/${id}/participants/me`, { method: 'PUT' });
+  await request<void>(`/event/${id}/participants`, { method: 'POST' });
 }
 
 export async function leaveEvent(id: number): Promise<void> {
-  await request<void>(`/events/${id}/participants/me`, { method: 'DELETE' });
+  await request<void>(`/event/${id}/participants`, { method: 'DELETE' });
 }
 
-export async function uploadEventImage(
+export async function addEventCategories(
   eventId: number,
-  file: File,
-): Promise<ImageResponse> {
-  const form = new FormData();
-  form.append('image', file, file.name);
-  return request<ImageResponse>(`/events/${eventId}/images`, {
-    method: 'POST',
-    body: form,
-  });
-}
-
-export async function addEventCategory(
-  eventId: number,
-  categoryId: number,
+  categoryIds: number[],
 ): Promise<void> {
-  await request<void>(`/events/${eventId}/categories/${categoryId}`, {
-    method: 'PUT',
+  await request<void>(`/event/${eventId}/categories`, {
+    method: 'POST',
+    body: { categoryIds },
   });
 }

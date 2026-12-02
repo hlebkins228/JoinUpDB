@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"io"
 	"mime"
+	"net/http"
+	"strconv"
 
 	"github.com/labstack/echo/v5"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -14,6 +16,16 @@ import (
 )
 
 const specificationURL = "https://joinup.invalid/openapi.yaml"
+
+func validateV2ID(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil || id < 1 {
+			return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: "invalid id"})
+		}
+		return next(c)
+	}
+}
 
 type v2Requests struct {
 	compiler *jsonschema.Compiler

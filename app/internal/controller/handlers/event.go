@@ -109,7 +109,7 @@ func (h *EventHandler) GetEvent(c *echo.Context) error {
 
 	response := dto.EventFromModel(event)
 	if apiVersion(c) == "v2" {
-		return c.JSON(http.StatusOK, dto.EventResponseV2{EventDetails: response.EventDetails, AvatarID: response.ImageID})
+		return c.JSON(http.StatusOK, dto.EventV2FromResponse(response))
 	}
 	return c.JSON(http.StatusOK, response)
 }
@@ -123,7 +123,7 @@ func (h *EventHandler) GetEvent(c *echo.Context) error {
 // @Param event_from query string false "Event datetime from"
 // @Param event_to query string false "Event datetime to"
 // @Param city query string false "City"
-// @Param category_id query []int false "Category ids"
+// @Param category_id query []int false "Category ids" collectionFormat(multi)
 // @Success 200 {object} dto.EventsResponse
 // @Failure 400 {object} dto.Msg
 // @Failure 500 {object} dto.Msg
@@ -169,7 +169,7 @@ func sendEvents(c *echo.Context, events []*models.Event) error {
 	if apiVersion(c) == "v2" {
 		items := make([]dto.EventResponseV2, 0, len(events))
 		for _, event := range response.Events {
-			items = append(items, dto.EventResponseV2{EventDetails: event.EventDetails, AvatarID: event.ImageID})
+			items = append(items, dto.EventV2FromResponse(event))
 		}
 		return c.JSON(http.StatusOK, map[string][]dto.EventResponseV2{"events": items})
 	}
@@ -248,7 +248,8 @@ func (h *EventHandler) ListCategories(c *echo.Context) error {
 // @Tags events
 // @Accept json
 // @Produce json
-// @Param event body dto.UpdateEventRequest true "Event payload (id in body)"
+// @Param id path int true "Event ID"
+// @Param event body dto.UpdateEventRequest true "Event payload"
 // @Success 204
 // @Failure 400 {object} dto.Msg
 // @Failure 404 {object} dto.Msg
@@ -263,15 +264,7 @@ func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 	}
 
 	var req dto.UpdateEventRequest
-	if apiVersion(c) == "v2" {
-		var body dto.UpdateEventRequestV2
-		err = c.Bind(&body)
-		req = body.UpdateEventRequest
-		req.ImageID = body.AvatarID
-	} else {
-		err = c.Bind(&req)
-	}
-	if err != nil {
+	if err := c.Bind(&req); err != nil {
 		h.logger.Info("error on update event: bind error", zap.Error(err))
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
 	}

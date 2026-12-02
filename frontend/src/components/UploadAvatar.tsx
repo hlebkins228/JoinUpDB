@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { uploadUserImage } from '../api/users';
+import { uploadImage } from '../api/images';
 
 interface UploadAvatarProps {
   src: string | null;
@@ -23,7 +23,7 @@ export function UploadAvatar({ src, name, onUploaded, onError }: UploadAvatarPro
 
     setBusy(true);
     try {
-      const { id } = await uploadUserImage(file);
+      const { id } = await uploadImage(file);
       const reader = new FileReader();
       reader.onload = (ev) => {
         const result = typeof ev.target?.result === 'string' ? ev.target.result : '';

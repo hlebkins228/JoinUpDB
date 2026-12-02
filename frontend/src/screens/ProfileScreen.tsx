@@ -102,7 +102,7 @@ export function ProfileScreen({ userId, refreshKey, onBack }: ProfileScreenProps
     setAge(profileUser.age);
     setCity(profileUser.city);
     setTg(profileUser.telegram_login ?? '');
-    setAvatarId(profileUser.avatar_id ?? null);
+    setAvatarId(profileUser.image_id);
     setAvatarPreview(null);
   }, [profileUser, isOwnProfile]);
 
@@ -136,7 +136,7 @@ export function ProfileScreen({ userId, refreshKey, onBack }: ProfileScreenProps
         age: Number(age),
         city,
         telegram_login: tg.trim() || undefined,
-        avatar_id: avatarId ?? undefined,
+        image_id: avatarId ?? undefined,
       });
       await refreshUser();
       setSuccess(true);
@@ -161,7 +161,7 @@ export function ProfileScreen({ userId, refreshKey, onBack }: ProfileScreenProps
         <div className="profile-grid">
           <div>
             <Avatar
-              src={imageUrl(profileUser.avatar_id)}
+              src={imageUrl(profileUser.image_id)}
               name={profileUser.name}
               size="lg"
             />

@@ -80,7 +80,15 @@ func NewServer(ctx context.Context, logger *zap.Logger, eventSvc handlers.EventS
 	e.GET("/openapi.yaml", func(c *echo.Context) error {
 		return c.Blob(http.StatusOK, "application/yaml", api.Specification)
 	})
-	e.GET("/swagger/*", echo.WrapHandler(httpSwagger.Handler(httpSwagger.URL("/openapi.yaml"))))
+	e.GET("/swagger/v1.json", func(c *echo.Context) error {
+		return c.JSONBlob(http.StatusOK, api.SpecificationV1)
+	})
+	e.GET("/swagger/*", echo.WrapHandler(httpSwagger.Handler(
+		httpSwagger.URL("/openapi.yaml"),
+		httpSwagger.UIConfig(map[string]string{
+			"urls": `[{url: "/openapi.yaml", name: "/api/v2"}, {url: "/swagger/v1.json", name: "/api/v1"}]`,
+		}),
+	)))
 
 	// Static files
 	e.File("/", "frontend/index.html")

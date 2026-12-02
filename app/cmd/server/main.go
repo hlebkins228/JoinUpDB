@@ -32,6 +32,7 @@ import (
 // @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
+// @description Enter Bearer followed by a space and your JWT.
 
 /*
 TODO:

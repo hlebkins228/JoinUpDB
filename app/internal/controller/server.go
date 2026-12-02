@@ -83,6 +83,8 @@ func NewServer(ctx context.Context, logger *zap.Logger, eventSvc handlers.EventS
 	e.GET("/swagger/v1.json", func(c *echo.Context) error {
 		return c.JSONBlob(http.StatusOK, api.SpecificationV1)
 	})
+	e.GET("/swagger/v1/index.html", echo.WrapHandler(httpSwagger.Handler(httpSwagger.URL("/swagger/v1.json"))))
+	e.GET("/swagger/v2/index.html", echo.WrapHandler(httpSwagger.Handler(httpSwagger.URL("/openapi.yaml"))))
 	e.GET("/swagger/*", echo.WrapHandler(httpSwagger.Handler(
 		httpSwagger.URL("/openapi.yaml"),
 		httpSwagger.UIConfig(map[string]string{

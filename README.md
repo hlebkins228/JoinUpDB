@@ -342,3 +342,21 @@ make -C app swagger
 ```
 
 `make -C app swagger` сверяет сгенерированный код с YAML и проверяет спецификацию и примеры через Redocly CLI. После успешной проверки перезапустите сервер командой `make -C app run_server`.
+
+## Лабораторная работа №4. NGINX
+
+Из корня репозитория запустите:
+
+```bash
+docker compose up --build -d
+```
+
+Откройте [страницу управления](http://127.0.0.1:8080/management). Если порт занят, задайте `JOINUP_PORT=8090` перед запуском. Остановить сервисы можно командой `docker compose down`. Данные PostgreSQL сохраняются в томе `postgres_data`.
+
+- `/` и `/reserved/` отдают `static/index.html`, `/documentation` отдаёт раздел WebLab №1 из README.
+- NGINX проксирует REST API на Go. Swagger для каждой версии доступен по `/api/v1/docs` и `/api/v2/docs`.
+- `/legacy` открывает существующую React SPA с API v2. Для выбора адресов и карт задайте `VITE_YANDEX_MAPS_API_KEY` и `VITE_YANDEX_SUGGEST_API_KEY` в `.env` перед сборкой.
+- `/status` показывает счётчики NGINX. `/health` проверяет NGINX, `/ready` проверяет API и подключение к PostgreSQL.
+- `/admin` открывает Adminer. Выберите **PostgreSQL**, сервер `db`, базу `join_up`, пользователя `postgres` и пароль `postgres` или значение `POSTGRES_PASSWORD`, заданное при первом запуске. Compose публикует только NGINX на `127.0.0.1`.
+
+Go применяет миграции при старте и обслуживает API под ролью `joinup_user`. Чтобы сохранить действующие JWT после перезапуска, задайте `JWT_SECRET` в `.env`.

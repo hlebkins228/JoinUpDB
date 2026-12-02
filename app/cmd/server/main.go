@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -84,6 +85,7 @@ func main() {
 		userRepo   service.UserRepo
 		imageRepo  service.ImageRepo
 		reviewRepo service.ReviewRepo
+		pingDB     func(context.Context) error
 	)
 
 	switch cfg.DB {
@@ -112,6 +114,7 @@ func main() {
 		userRepo = &pgUserRepo
 		imageRepo = &pgImageRepo
 		reviewRepo = &pgReviewRepo
+		pingDB = connPool.Ping
 
 	case settings.DBTypeMongo:
 		connString := settings.ReadMongoConnectionConfig()
@@ -153,6 +156,9 @@ func main() {
 		userRepo = &mgUserRepo
 		imageRepo = &mgImageRepo
 		reviewRepo = &mgReviewRepo
+		pingDB = func(ctx context.Context) error {
+			return mongoClient.Ping(ctx, nil)
+		}
 	}
 
 	eventSvc := service.NewEventService(uow, eventRepo, userRepo, imageRepo)
@@ -163,6 +169,14 @@ func main() {
 	validator := handlers.NewValidator()
 
 	server := controller.NewServer(ctx, logger, &eventSvc, &userSvc, &searchEngine, &validator, &jwtMgr, &reviewSvc)
+	server.GET("/ready", func(c *echo.Context) error {
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
+		defer cancel()
+		if err := pingDB(ctx); err != nil {
+			return c.String(http.StatusServiceUnavailable, "not ready\n")
+		}
+		return c.String(http.StatusOK, "ready\n")
+	})
 
 	sc := echo.StartConfig{
 		Address:         host + ":" + port,

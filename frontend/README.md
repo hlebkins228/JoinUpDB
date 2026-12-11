@@ -42,8 +42,8 @@ VITE_YANDEX_MAPS_API_KEY=your-js-api-key
 VITE_YANDEX_SUGGEST_API_KEY=your-suggest-key
 ```
 
-Without the keys the picker and the preview render a fallback message but
-the rest of the UI keeps working.
+With only the JavaScript API key, click the map or enter an address and press
+Enter. Restart Vite after changing the keys, or rebuild the production bundle.
 
 ## Scripts
 

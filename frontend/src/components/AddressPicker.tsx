@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   YandexMapsConfigError,
   loadYandexMaps,
+  getYandexSuggestApiKey,
 } from '../lib/yandexMaps';
 
 export interface PickedAddress {
@@ -96,6 +97,7 @@ export function AddressPicker({
   placeholder = 'Москва, ул. Тверская, 1',
 }: AddressPickerProps) {
   const inputId = useId();
+  const hasSuggestKey = Boolean(getYandexSuggestApiKey());
   const inputRef = useRef<HTMLInputElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -219,9 +221,11 @@ export function AddressPicker({
         // injects its own floating dropdown via `document.body`. The event
         // we care about is `select` — when the user picks an item we kick off
         // a forward geocode to resolve coordinates and the canonical address.
+        setReady(true);
+        if (!hasSuggestKey) return;
         if (typeof ymaps.SuggestView !== 'function') {
           setDiagnostic(
-            'модуль SuggestView не загружен — проверьте параметр `load` в URL загрузки API',
+            'Не удалось загрузить подсказки адресов',
           );
         } else {
           try {
@@ -252,8 +256,6 @@ export function AddressPicker({
             );
           }
         }
-
-        setReady(true);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -365,6 +367,14 @@ export function AddressPicker({
         placeholder={placeholder}
         value={address}
         onChange={(e) => onAddressChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || suggestRef.current) return;
+          e.preventDefault();
+          const query = address.trim();
+          if (ymapsRef.current && query) {
+            forwardGeocode(ymapsRef.current, [city?.trim(), query].filter(Boolean).join(', '));
+          }
+        }}
       />
       {error ? (
         <div className="map" aria-label="карта">
@@ -378,7 +388,9 @@ export function AddressPicker({
         />
       )}
       <p className="muted address-picker-hint">
-        выберите подсказку или кликните на карте, чтобы поставить точку
+        {hasSuggestKey && !diagnostic
+          ? 'выберите подсказку или кликните на карте, чтобы поставить точку'
+          : 'введите адрес и нажмите Enter или выберите точку на карте'}
       </p>
       {diagnostic && (
         <p className="address-picker-diagnostic">{diagnostic}</p>

@@ -35,76 +35,43 @@ export function loadYandexMaps(): Promise<Ymaps> {
     );
   }
 
-  if (window.ymaps && typeof window.ymaps.ready === 'function') {
+  if (pending) return pending;
+
+  if (window.ymaps) {
     return new Promise((resolve, reject) => {
       window.ymaps.ready(() => resolve(window.ymaps), reject);
     });
   }
 
-  if (pending) return pending;
-
   const apiKey = getYandexApiKey();
   if (!apiKey) {
     return Promise.reject(
-      new YandexMapsConfigError(
-        'не задан ключ Yandex Maps (VITE_YANDEX_MAPS_API_KEY)',
-      ),
+      new YandexMapsConfigError('не задан ключ VITE_YANDEX_MAPS_API_KEY'),
     );
   }
+
+  const params = new URLSearchParams({ lang: 'ru_RU', apikey: apiKey });
   const suggestKey = getYandexSuggestApiKey();
-  if (!suggestKey) {
-    // Hard fail with a clear message — without this key SuggestView is silent
-    // (no errors thrown, no requests made) which makes the missing dropdown
-    // very confusing to debug.
-    // eslint-disable-next-line no-console
-    console.warn(
-      '[yandexMaps] VITE_YANDEX_SUGGEST_API_KEY is not set — the address suggest dropdown will be empty. ' +
-        'Add the key to .env.local and restart `npm run dev`.',
-    );
-  }
+  if (suggestKey) params.set('suggest_apikey', suggestKey);
+
+  const script = document.createElement('script');
+  script.src = `https://api-maps.yandex.ru/2.1/?${params}`;
+  script.async = true;
 
   pending = new Promise<Ymaps>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-yandex-maps-loader="1"]',
-    );
-    const script = existing ?? document.createElement('script');
-    if (!existing) {
-      // The exact URL format documented for SuggestView. We deliberately keep
-      // it minimal — adding `package.full` here triggered "module already
-      // loaded" warnings in some setups.
-      const params = new URLSearchParams({
-        lang: 'ru_RU',
-        apikey: apiKey,
-        load: 'SuggestView,Map,Placemark,geocode,geoObject.addon.balloon,geoObject.addon.hint,control.ZoomControl',
-      });
-      if (suggestKey) params.set('suggest_apikey', suggestKey);
-      script.src = `https://api-maps.yandex.ru/2.1/?${params.toString()}`;
-      script.async = true;
-      script.dataset.yandexMapsLoader = '1';
-      // eslint-disable-next-line no-console
-      console.info('[yandexMaps] loading script:', script.src);
-    }
-    script.addEventListener('load', () => {
+    script.onload = () => {
       if (!window.ymaps) {
-        pending = null;
-        reject(new Error('Yandex Maps API не инициализирован'));
+        reject(new Error('Яндекс Карты не инициализировались'));
         return;
       }
-      window.ymaps.ready(() => {
-        // eslint-disable-next-line no-console
-        console.info(
-          '[yandexMaps] ready, SuggestView available:',
-          typeof window.ymaps.SuggestView === 'function',
-        );
-        resolve(window.ymaps);
-      }, reject);
-    });
-    script.addEventListener('error', () => {
-      pending = null;
-      reject(new Error('не удалось загрузить Yandex Maps API'));
-    });
-    if (!existing) document.head.appendChild(script);
+      window.ymaps.ready(() => resolve(window.ymaps), reject);
+    };
+    script.onerror = () => reject(new Error('Не удалось загрузить Яндекс Карты'));
+    document.head.appendChild(script);
+  }).catch((error) => {
+    pending = null;
+    script.remove();
+    throw error;
   });
-
   return pending;
 }

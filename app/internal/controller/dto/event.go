@@ -29,11 +29,6 @@ type UpdateEventRequest struct {
 	ImageID         *int           `json:"image_id,omitempty"`
 }
 
-type UpdateEventRequestV2 struct {
-	UpdateEventRequest
-	AvatarID *int `json:"avatar_id"`
-}
-
 type EventSearchRequest struct {
 	Name        *string    `query:"name"`
 	EventFrom   *time.Time `query:"event_from"`
@@ -65,7 +60,9 @@ type EventResponse struct {
 
 type EventResponseV2 struct {
 	EventDetails
-	AvatarID *int `json:"avatar_id"`
+	ImageID *int             `json:"image_id"`
+	Creator *EventMemberV2   `json:"creator"`
+	Members []*EventMemberV2 `json:"members,omitempty"`
 }
 
 type EventDetails struct {
@@ -106,6 +103,12 @@ type EventMember struct {
 	ID       int    `json:"id"`
 	Name     string `json:"name"`
 	AvatarID *int   `json:"avatar_id,omitempty"`
+}
+
+type EventMemberV2 struct {
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	ImageID *int   `json:"image_id,omitempty"`
 }
 
 type CategoriesResponse struct {
@@ -228,6 +231,21 @@ func EventFromModel(event *models.Event) *EventResponse {
 		Location:        modelLocationToDTO(event.Location),
 		Deleted:         event.Deleted,
 	}}
+}
+
+func EventV2FromResponse(event *EventResponse) EventResponseV2 {
+	response := EventResponseV2{
+		EventDetails: event.EventDetails,
+		ImageID:      event.ImageID,
+		Members:      make([]*EventMemberV2, 0, len(event.Members)),
+	}
+	if event.Creator != nil {
+		response.Creator = &EventMemberV2{ID: event.Creator.ID, Name: event.Creator.Name, ImageID: event.Creator.AvatarID}
+	}
+	for _, member := range event.Members {
+		response.Members = append(response.Members, &EventMemberV2{ID: member.ID, Name: member.Name, ImageID: member.AvatarID})
+	}
+	return response
 }
 
 func modelCategoriesToDTO(categories []models.Category) []*CategoryResponse {

@@ -79,6 +79,9 @@ func generate(data []byte) ([]byte, error) {
 				}
 				fmt.Fprint(&routes, ", auth")
 			}
+			if strings.Contains(path, "{id}") {
+				fmt.Fprint(&routes, ", validateV2ID")
+			}
 
 			if len(op.Body.Content) > 1 {
 				return nil, fmt.Errorf("expected one request media type on %s", op.ID)

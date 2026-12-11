@@ -40,10 +40,20 @@ func NewUserHandler(ctx context.Context, logger *zap.Logger, userSvc UserService
 // @Router /api/v1/users [post]
 func (h *UserHandler) CreateUser(c *echo.Context) error {
 	var req dto.CreateUserRequest
-
-	if err := c.Bind(&req); err != nil {
-		h.logger.Info("error on create user: bind error", zap.Error(err))
-		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
+	var bindErr error
+	if apiVersion(c) == "v2" {
+		body := struct {
+			*dto.CreateUserRequest
+			ImageID *int `json:"image_id"`
+		}{CreateUserRequest: &req}
+		bindErr = c.Bind(&body)
+		req.AvatarID = body.ImageID
+	} else {
+		bindErr = c.Bind(&req)
+	}
+	if bindErr != nil {
+		h.logger.Info("error on create user: bind error", zap.Error(bindErr))
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(bindErr)})
 	}
 	if err := c.Validate(&req); err != nil {
 		h.logger.Info("error on create user: validate error", zap.Error(err))
@@ -112,10 +122,7 @@ func (h *UserHandler) GetUser(c *echo.Context) error {
 
 	profile := dto.UserFromModel(user)
 	if apiVersion(c) == "v2" {
-		return c.JSON(http.StatusOK, struct {
-			*dto.UserResponse
-			AvatarID *int `json:"avatar_id"`
-		}{profile, profile.AvatarID})
+		return c.JSON(http.StatusOK, dto.UserResponseV2{UserDetails: profile.UserDetails, ImageID: profile.AvatarID})
 	}
 	return c.JSON(http.StatusOK, profile)
 }
@@ -142,9 +149,20 @@ func (h *UserHandler) UpdateUser(c *echo.Context) error {
 	}
 
 	var req dto.UpdateUserRequest
-	if err := c.Bind(&req); err != nil {
-		h.logger.Info("error on update user: bind error", zap.Error(err))
-		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
+	var bindErr error
+	if apiVersion(c) == "v2" {
+		body := struct {
+			*dto.UpdateUserRequest
+			ImageID *int `json:"image_id"`
+		}{UpdateUserRequest: &req}
+		bindErr = c.Bind(&body)
+		req.AvatarID = body.ImageID
+	} else {
+		bindErr = c.Bind(&req)
+	}
+	if bindErr != nil {
+		h.logger.Info("error on update user: bind error", zap.Error(bindErr))
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(bindErr)})
 	}
 	if err := c.Validate(&req); err != nil {
 		h.logger.Info("error on update user: validate error", zap.Error(err))

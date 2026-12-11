@@ -9,10 +9,7 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go \
-    -d ./cmd/server,./internal/controller/handlers,./internal/controller/dto,./internal/models \
-    -o docs --parseGoList=false \
-    && go build -o /app/server ./cmd/server \
+RUN go build -o /app/server ./cmd/server \
     && go build -o /app/migrate ./cmd/migrations \
     && CGO_ENABLED=0 GOOS=windows GOARCH=${TARGETARCH:-amd64} \
        go test -c -tags=e2e -o /app/e2e.test.exe ./internal/e2e_test

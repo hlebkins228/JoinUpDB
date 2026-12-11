@@ -42,7 +42,7 @@ export function Header({ route, user, onNavigate }: HeaderProps) {
         <div className="header-right">
           {user ? (
             <Avatar
-              src={imageUrl(user.avatar_id)}
+              src={imageUrl(user.image_id)}
               name={user.name}
               onClick={() => onNavigate('profile')}
             />

@@ -3,7 +3,7 @@ import { request } from './client';
 export interface ReviewAuthor {
   id: number;
   name: string;
-  avatar_id: number | null;
+  image_id: number | null;
 }
 
 export interface Review {
@@ -21,7 +21,7 @@ interface ReviewsResponse {
 }
 
 export async function listEventReviews(eventId: number): Promise<Review[]> {
-  const data = await request<ReviewsResponse>(`/events/${eventId}/reviews`, {
+  const data = await request<ReviewsResponse>(`/event/${eventId}/reviews`, {
     method: 'GET',
   });
   return data.reviews ?? [];
@@ -34,7 +34,7 @@ export async function createEventReview(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    return await request<Review>(`/events/${eventId}/reviews`, {
+    return await request<Review>(`/event/${eventId}/reviews`, {
       method: 'POST',
       body,
       signal: controller.signal,

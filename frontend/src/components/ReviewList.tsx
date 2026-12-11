@@ -84,7 +84,7 @@ export function ReviewList({ reviews, loading, error, onOpenUser }: ReviewListPr
               onClick={onOpenUser ? () => onOpenUser(review.author.id) : undefined}
             >
               <Avatar
-                src={imageUrl(review.author.avatar_id)}
+                src={imageUrl(review.author.image_id)}
                 name={review.author.name}
                 size="sm"
               />

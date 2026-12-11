@@ -10,7 +10,7 @@ import { ReviewForm } from '../components/ReviewForm';
 import { ReviewList } from '../components/ReviewList';
 import { CITIES } from '../lib/constants';
 import {
-  addEventCategory,
+  addEventCategories,
   createEvent,
   deleteEvent,
   getCategories,
@@ -18,8 +18,8 @@ import {
   joinEvent,
   leaveEvent,
   updateEvent,
-  uploadEventImage,
 } from '../api/events';
+import { uploadImage } from '../api/images';
 import { listEventReviews, type Review } from '../api/reviews';
 import { ApiError } from '../api/client';
 import {
@@ -151,7 +151,7 @@ export function EventDetailScreen({
         setEvent(fetched);
         setForm(eventToForm(fetched));
         setActiveCats(fetched.categories?.map((category) => category.id) ?? []);
-        setCoverImageId(fetched.image_id ?? null);
+        setCoverImageId(fetched.image_id);
         setCoverPreview(null);
         setEditing(false);
       } catch (err) {
@@ -167,8 +167,9 @@ export function EventDetailScreen({
     };
   }, [eventId, refreshKey]);
 
+  const currentEventId = event?.id;
   useEffect(() => {
-    if (!event) {
+    if (currentEventId == null) {
       setReviews([]);
       setReviewsLoading(false);
       setReviewsError(null);
@@ -177,7 +178,7 @@ export function EventDetailScreen({
     let cancelled = false;
     setReviewsLoading(true);
     setReviewsError(null);
-    listEventReviews(event.id)
+    listEventReviews(currentEventId)
       .then((fetched) => {
         if (!cancelled) setReviews(fetched);
       })
@@ -191,10 +192,10 @@ export function EventDetailScreen({
     return () => {
       cancelled = true;
     };
-  }, [event?.id, refreshKey]);
+  }, [currentEventId, refreshKey]);
 
   const isCreator = useMemo(
-    () => !!user && !!event && event.creator_id === user.id,
+    () => !!user && event?.creator.id === user.id,
     [user, event],
   );
   const isParticipant = useMemo(
@@ -208,7 +209,6 @@ export function EventDetailScreen({
     () => !!user && reviews.some((r) => r.author.id === user.id),
     [user, reviews],
   );
-  const creator = event?.creator ?? (event ? { id: event.creator_id, name: `#${event.creator_id}` } : null);
 
   const cityOptions = useMemo(
     () => CITIES.map((c) => ({ value: c, label: c })),
@@ -247,6 +247,14 @@ export function EventDetailScreen({
 
     setBusy(true);
     try {
+      let imageId = coverImageId;
+      if (pendingCover) {
+        const { id } = await uploadImage(pendingCover);
+        imageId = id;
+        setCoverImageId(id);
+        setPendingCover(null);
+      }
+
       const payload = {
         name: form.name.trim(),
         desc: form.desc.trim() || undefined,
@@ -259,35 +267,18 @@ export function EventDetailScreen({
           latitude: form.latitude as number,
           longitude: form.longitude as number,
         },
-        image_id: coverImageId ?? undefined,
+        image_id: imageId ?? undefined,
       };
 
-      let nextId: number;
-      if (event) {
-        nextId = event.id;
-        await updateEvent({ ...payload, id: event.id, category_ids: activeCats });
-      } else if (createdId != null) {
-        nextId = createdId;
-        await updateEvent({ ...payload, id: createdId, category_ids: activeCats });
+      let nextId = currentEventId ?? createdId;
+      if (nextId != null) {
+        await updateEvent({ ...payload, id: nextId, category_ids: activeCats });
       } else {
         const created = await createEvent(payload);
         nextId = created.id;
-        setCreatedId(created.id);
-        for (const catId of activeCats) {
-          await addEventCategory(nextId, catId);
-        }
-      }
-
-      if (pendingCover) {
-        try {
-          const { id } = await uploadEventImage(nextId, pendingCover);
-          setCoverImageId(id);
-          setPendingCover(null);
-        } catch (err) {
-          setError(
-            'событие сохранено, но обложку загрузить не удалось: ' +
-              (err instanceof Error ? err.message : String(err)),
-          );
+        setCreatedId(nextId);
+        if (activeCats.length > 0) {
+          await addEventCategories(nextId, activeCats);
         }
       }
 
@@ -295,7 +286,8 @@ export function EventDetailScreen({
       setEvent(refreshed);
       setForm(eventToForm(refreshed));
       setActiveCats(refreshed.categories?.map((category) => category.id) ?? []);
-      setCoverImageId(refreshed.image_id ?? null);
+      setCoverImageId(refreshed.image_id);
+      setCoverPreview(null);
       setEditing(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
@@ -489,12 +481,10 @@ export function EventDetailScreen({
               <span className="label">город</span>
               <span>{event.city}</span>
             </div>
-            {creator && (
-              <div className="detail-meta-row">
-                <span className="label">создатель</span>
-                <UserChip user={creator} onOpenUser={onOpenUser} />
-              </div>
-            )}
+            <div className="detail-meta-row">
+              <span className="label">создатель</span>
+              <UserChip user={event.creator} onOpenUser={onOpenUser} />
+            </div>
             {event.telegram_chat_url && (
               <div className="detail-meta-row">
                 <span className="label">чат</span>
@@ -527,11 +517,15 @@ export function EventDetailScreen({
         <button
           type="button"
           className="btn btn-sm btn-ghost"
+          disabled={busy}
           onClick={() => {
             if (event) {
               setEditing(false);
               setForm(eventToForm(event));
               setActiveCats(event.categories?.map((category) => category.id) ?? []);
+              setCoverImageId(event.image_id);
+              setCoverPreview(null);
+              setPendingCover(null);
             } else {
               onBack();
             }
@@ -548,21 +542,11 @@ export function EventDetailScreen({
         <div style={{ marginBottom: 16 }}>
           <UploadEventCover
             src={coverPreview ?? imageUrl(coverImageId)}
-            editable
-            eventId={event?.id ?? null}
+            editable={!busy}
             onPicked={(file, preview) => {
-              if (event) {
-                setCoverPreview(preview);
-              } else {
-                setPendingCover(file);
-                setCoverPreview(preview);
-              }
-            }}
-            onUploaded={(id, preview) => {
-              setCoverImageId(id);
+              setPendingCover(file);
               setCoverPreview(preview);
             }}
-            onError={(message) => setError(message)}
           />
         </div>
 

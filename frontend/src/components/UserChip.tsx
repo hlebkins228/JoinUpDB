@@ -1,19 +1,16 @@
 import { Avatar } from './Avatar';
 import { imageUrl } from '../lib/imageUrl';
+import type { EventMember } from '../types';
 
 interface UserChipProps {
-  user: {
-    id: number;
-    name: string;
-    avatar_id?: number | null;
-  };
+  user: EventMember;
   onOpenUser?: (id: number) => void;
 }
 
 export function UserChip({ user, onOpenUser }: UserChipProps) {
   const content = (
     <>
-      <Avatar src={imageUrl(user.avatar_id)} name={user.name} size="sm" />
+      <Avatar src={imageUrl(user.image_id)} name={user.name} size="sm" />
       <span>{user.name}</span>
     </>
   );

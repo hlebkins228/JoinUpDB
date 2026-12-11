@@ -32,6 +32,16 @@ type UserIDResponse struct {
 }
 
 type UserResponse struct {
+	UserDetails
+	AvatarID *int `json:"avatar_id,omitempty"`
+}
+
+type UserResponseV2 struct {
+	UserDetails
+	ImageID *int `json:"image_id"`
+}
+
+type UserDetails struct {
 	ID                    int       `json:"id"`
 	Name                  string    `json:"name"`
 	Age                   int       `json:"age"`
@@ -39,7 +49,6 @@ type UserResponse struct {
 	CreatedAt             time.Time `json:"created_at"`
 	City                  string    `json:"city"`
 	TelegramLogin         *string   `json:"telegram_login,omitempty"`
-	AvatarID              *int      `json:"avatar_id,omitempty"`
 	Role                  string    `json:"role"`
 	CreatedEventsCount    int       `json:"created_events_count"`
 	JoinedEventsCount     int       `json:"joined_events_count"`
@@ -80,18 +89,20 @@ func (r *UpdateUserRequest) ToModel() models.User {
 
 func UserFromModel(user *models.User) *UserResponse {
 	return &UserResponse{
-		ID:                    user.ID,
-		Name:                  user.Name,
-		Age:                   user.Age,
-		Login:                 user.Login,
-		CreatedAt:             user.CreatedAt,
-		City:                  user.City,
-		TelegramLogin:         user.TelegramLogin,
-		AvatarID:              user.AvatarID,
-		Role:                  user.Role,
-		CreatedEventsCount:    user.CreatedEventsCount,
-		JoinedEventsCount:     user.JoinedEventsCount,
-		OrganizerRating:       user.OrganizerRating,
-		OrganizerReviewsCount: user.OrganizerReviewsCount,
+		AvatarID: user.AvatarID,
+		UserDetails: UserDetails{
+			ID:                    user.ID,
+			Name:                  user.Name,
+			Age:                   user.Age,
+			Login:                 user.Login,
+			CreatedAt:             user.CreatedAt,
+			City:                  user.City,
+			TelegramLogin:         user.TelegramLogin,
+			Role:                  user.Role,
+			CreatedEventsCount:    user.CreatedEventsCount,
+			JoinedEventsCount:     user.JoinedEventsCount,
+			OrganizerRating:       user.OrganizerRating,
+			OrganizerReviewsCount: user.OrganizerReviewsCount,
+		},
 	}
 }

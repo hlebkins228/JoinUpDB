@@ -72,6 +72,9 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 	resp, err := h.reviewSvc.CreateReview(c.Request().Context(), req.EventID, *userID, req.Rating, req.Text)
 	if errors.Is(err, exceptions.ErrInvalidPayload) {
 		h.logger.Info("error on create review: invalid payload", zap.Error(err))
+		if apiVersion(c) == "v2" {
+			return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
+		}
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: err.Error()})
 	}
 	if errors.Is(err, exceptions.ErrNotFound) {
@@ -102,6 +105,7 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 	response := dto.ReviewFromModel(resp)
 	if author != nil {
 		response.Author = author
+		return c.JSON(http.StatusCreated, dto.ReviewV2FromResponse(response))
 	}
 	return c.JSON(http.StatusCreated, response)
 }
@@ -138,5 +142,13 @@ func (h *ReviewHandler) ListReviews(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	return c.JSON(http.StatusOK, dto.ReviewsFromModels(resp.Reviews))
+	response := dto.ReviewsFromModels(resp.Reviews)
+	if apiVersion(c) == "v2" {
+		reviews := make([]dto.ReviewResponseV2, 0, len(response.Reviews))
+		for _, review := range response.Reviews {
+			reviews = append(reviews, dto.ReviewV2FromResponse(review))
+		}
+		return c.JSON(http.StatusOK, map[string][]dto.ReviewResponseV2{"reviews": reviews})
+	}
+	return c.JSON(http.StatusOK, response)
 }

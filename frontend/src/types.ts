@@ -1,4 +1,4 @@
-// Mirrors the backend DTOs in app/internal/controller/dto.
+// API v2 request and response types.
 
 export interface UserResponse {
   id: number;
@@ -7,8 +7,8 @@ export interface UserResponse {
   login: string;
   created_at: string;
   city: string;
-  telegram_login?: string;
-  avatar_id?: number | null;
+  telegram_login?: string | null;
+  image_id: number | null;
   role: string;
   created_events_count: number;
   joined_events_count: number;
@@ -23,7 +23,7 @@ export interface CreateUserRequest {
   password: string;
   city: string;
   telegram_login?: string;
-  avatar_id?: number;
+  image_id?: number;
 }
 
 export interface UpdateUserRequest {
@@ -31,7 +31,7 @@ export interface UpdateUserRequest {
   age: number;
   city: string;
   telegram_login?: string;
-  avatar_id?: number;
+  image_id?: number;
 }
 
 export interface EventLocation {
@@ -43,7 +43,6 @@ export interface EventLocation {
 
 export interface EventResponse {
   id: number;
-  creator_id: number;
   name: string;
   desc?: string;
   created_at: string;
@@ -51,18 +50,18 @@ export interface EventResponse {
   event_time: string;
   telegram_chat_url?: string;
   city: string;
-  creator?: EventMember;
+  creator: EventMember;
   members?: EventMember[];
   categories?: Category[];
   location: EventLocation | null;
-  image_id?: number | null;
+  image_id: number | null;
   deleted: boolean;
 }
 
 export interface EventMember {
   id: number;
   name: string;
-  avatar_id?: number | null;
+  image_id?: number;
 }
 
 export interface CreateEventRequest {

@@ -137,7 +137,7 @@ TEST_REPORT_DIR ?= $(CURDIR)/test-report
 E2E_PLATFORM ?= docker
 E2E_PORT ?= 18080
 
-.PHONY: test test-prepare test-integration test-e2e allure-report coverage test-ci
+.PHONY: test test-prepare test-integration test-e2e test-e2e-auth allure-report coverage test-ci
 
 test-prepare:
 	bash tests/ci.sh prepare
@@ -147,6 +147,9 @@ test:
 
 test-integration:
 	TEST_REPORT_DIR="$(abspath $(TEST_REPORT_DIR))" bash tests/ci.sh integration
+
+test-e2e-auth:
+	E2E_PORT="$(E2E_PORT)" bash tests/auth.sh
 
 test-e2e:
 	TEST_REPORT_DIR="$(abspath $(TEST_REPORT_DIR))" E2E_PLATFORM="$(E2E_PLATFORM)" E2E_PORT="$(E2E_PORT)" bash tests/ci.sh e2e

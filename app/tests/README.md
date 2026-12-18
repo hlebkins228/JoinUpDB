@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `make test` | 10 unit-сценариев с моками и сбором покрытия | Go и локальный кеш модулей |
 | `make test-integration` | 3 интеграционных теста с отдельным PostgreSQL | Docker и Compose |
+| `make test-e2e-auth` | Только BDD-сценарии авторизации и смены пароля без `test-prepare` | Go, Docker, curl, доступ к SMTP и IMAP |
 | `make test-e2e` | 1 HTTP e2e, повтор через curl и запись трафика | Docker и Compose |
 | `make allure-report` | Собирает общий статический `test-report/report.html` | Docker и подготовленный runner |
 

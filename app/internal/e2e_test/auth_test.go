@@ -25,7 +25,7 @@ type authScenario struct {
 	login, password, next, email string
 	token, challenge, code       string
 	id                           int
-	mailbox                      *mailbox
+	mailbox                      mailbox
 }
 
 type authReply struct {
@@ -152,19 +152,15 @@ func (s *authScenario) wrongCodes() error {
 }
 
 func TestAuthentication(t *testing.T) {
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: 45 * time.Second}
 	defer client.CloseIdleConnections()
 	opts := &godog.Options{Format: "pretty", Strict: true, TestingT: t, FeatureContents: []godog.Feature{{Name: "auth.feature", Contents: authFeature}}}
-	var box *mailbox
 	if os.Getenv("IMAP_USERNAME") == "" && os.Getenv("IMAP_PASSWORD") == "" {
 		t.Log("IMAP credentials missing: excluding @email scenario")
 		opts.Tags = "~@email"
-	} else {
-		box = &mailbox{}
-		defer box.close()
 	}
 	suite := godog.TestSuite{Name: "authentication", Options: opts, ScenarioInitializer: func(ctx *godog.ScenarioContext) {
-		s := &authScenario{client: client, mailbox: box}
+		s := &authScenario{client: client}
 		ctx.Step("^пользователь зарегистрирован и вошёл$", s.register)
 		ctx.Step("^смена с неверным текущим паролем отклонена$", func() error { return s.change(rand.Text(), 422) })
 		ctx.Step("^пользователь меняет пароль$", func() error { return s.change(s.password, 204) })

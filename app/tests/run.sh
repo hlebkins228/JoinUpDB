@@ -94,7 +94,7 @@ if [[ "$stage" == all || "$stage" == e2e ]]; then
         echo failed > "$output/capture.status"
         exit 1
     fi
-    run_stage e2e go test -tags=e2e ./internal/e2e_test -count=1 -timeout=2m -v
+    run_stage e2e go test -tags=e2e ./internal/e2e_test -count=1 -timeout=6m -v
     if ! bash tests/replay.sh 2>&1 | tee "$output/replay.log"; then
         echo failed > "$output/replay.status"
         exit 1

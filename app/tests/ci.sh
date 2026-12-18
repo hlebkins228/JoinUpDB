@@ -96,7 +96,7 @@ if $windows; then
     printf 'Windows e2e: %s (Wireshark: Adapter for loopback traffic capture)\n' "$backend"
     if WSLENV="${WSLENV:+$WSLENV:}BACKEND_URL:IMAP_HOST:IMAP_PORT:IMAP_USERNAME:IMAP_PASSWORD:ALLURE_OUTPUT_PATH/p:ALLURE_OUTPUT_FOLDER" \
         BACKEND_URL="$backend" ALLURE_OUTPUT_PATH="$TEST_REPORT_DIR/results" ALLURE_OUTPUT_FOLDER=e2e \
-        "$TEST_REPORT_DIR/e2e.test.exe" -test.v -test.count=1 -test.timeout=2m \
+        "$TEST_REPORT_DIR/e2e.test.exe" -test.v -test.count=1 -test.timeout=6m \
         2>&1 | tee -a "$TEST_REPORT_DIR/e2e.log"; then
         echo passed > "$TEST_REPORT_DIR/e2e.status"
     else

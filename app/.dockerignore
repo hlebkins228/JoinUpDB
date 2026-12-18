@@ -7,3 +7,4 @@ docs
 *.pdf
 *.pdf:Zone.Identifier
 config.yaml
+.mail.env

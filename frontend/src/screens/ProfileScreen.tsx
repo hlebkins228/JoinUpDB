@@ -1,3 +1,5 @@
+import { PasswordSettings } from '../components/PasswordSettings';
+import { TwoFactorSettings } from '../components/TwoFactorSettings';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Field } from '../components/Field';
 import { NumberInput, Select, TextInput } from '../components/inputs';
@@ -262,6 +264,8 @@ export function ProfileScreen({ userId, refreshKey, onBack }: ProfileScreenProps
             </button>
           </div>
         </form>
+        <TwoFactorSettings />
+        <PasswordSettings />
       </div>
     </div>
   );

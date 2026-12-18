@@ -22,3 +22,10 @@ export async function updateUser(body: UpdateUserRequest): Promise<void> {
     body,
   });
 }
+
+export function changePassword(current: string, next: string) {
+  return request<void>('/user/me/password', {
+    method: 'PUT',
+    body: { current_password: current, new_password: next },
+  });
+}

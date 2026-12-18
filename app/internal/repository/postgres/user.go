@@ -76,7 +76,7 @@ func (r *UserRepo) GetUser(ctx context.Context, id int) (*models.User, error) {
 
 	const query = `
 		select
-			u.id, u.name, u.age, u.login, u.created_at, u.city, u.telegram_login, u.avatar_id, u.role,
+			u.id, u.name, u.age, u.login, u.created_at, u.city, u.telegram_login, u.avatar_id, u.role, u.two_factor_email, u.password,
 			(select count(*) from event e where e.creator_id = u.id and e.deleted = false),
 			(select count(*) from member m join event e on e.id = m.event_id where m.user_id = u.id and e.deleted = false),
 			(select count(*) from review r join event e on e.id = r.event_id where e.creator_id = u.id and e.deleted = false),
@@ -98,6 +98,8 @@ func (r *UserRepo) GetUser(ctx context.Context, id int) (*models.User, error) {
 		&row.telegramLogin,
 		&row.avatarID,
 		&row.role,
+		&row.twoFactorEmail,
+		&row.passwordHash,
 		&created,
 		&joined,
 		&reviews,
@@ -122,7 +124,7 @@ func (r *UserRepo) GetUserByLogin(ctx context.Context, login string) (*models.Us
 	}
 
 	const query = `
-		select id, name, age, login, password, created_at, city, telegram_login, avatar_id, role
+		select id, name, age, login, password, created_at, city, telegram_login, avatar_id, role, two_factor_email
 		from users
 		where login = $1
 	`
@@ -139,6 +141,7 @@ func (r *UserRepo) GetUserByLogin(ctx context.Context, login string) (*models.Us
 		&row.telegramLogin,
 		&row.avatarID,
 		&row.role,
+		&row.twoFactorEmail,
 	)
 	if err != nil {
 		return nil, err
@@ -178,5 +181,29 @@ func (r *UserRepo) UpdateUser(ctx context.Context, user *models.User) error {
 		return fmt.Errorf("%w: user id=%d", exceptions.ErrNotFound, user.ID)
 	}
 
+	return nil
+}
+
+func (r *UserRepo) SetTwoFactorEmail(ctx context.Context, id int, email string) error {
+	run, err := r.runFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = run.Exec(ctx, "update users set two_factor_email = $1 where id = $2", email, id)
+	return err
+}
+
+func (r *UserRepo) ChangePassword(ctx context.Context, id int, oldHash, newHash string) error {
+	run, err := r.runFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	tag, err := run.Exec(ctx, "update users set password=$1 where id=$2 and password=$3", newHash, id, oldHash)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return exceptions.ErrInvalidCredentials
+	}
 	return nil
 }

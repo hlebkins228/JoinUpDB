@@ -10,6 +10,7 @@ export interface UserResponse {
   telegram_login?: string | null;
   image_id: number | null;
   role: string;
+  two_factor_email?: string;
   created_events_count: number;
   joined_events_count: number;
   organizer_rating: number | null;

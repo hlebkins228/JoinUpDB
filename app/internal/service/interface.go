@@ -35,6 +35,8 @@ type ImageRepo interface {
 }
 
 type UserRepo interface {
+	ChangePassword(ctx context.Context, id int, oldHash, newHash string) error
+	SetTwoFactorEmail(ctx context.Context, id int, email string) error
 	CheckExists(ctx context.Context, id int) (bool, error)
 	AddUser(ctx context.Context, user *models.User) (int, error)
 	GetUser(ctx context.Context, id int) (*models.User, error)

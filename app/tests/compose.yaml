@@ -32,6 +32,11 @@ services:
       POSTGRES_PORT: "5432"
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: "8080"
+      SMTP_HOST: ${SMTP_HOST:-smtp.ethereal.email}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-${EMAIL_USERNAME:-}}
+      SMTP_USERNAME: ${SMTP_USERNAME:-${EMAIL_USERNAME:-}}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-${EMAIL_PASSWORD:-}}
 
   tests:
     image: joinup-test-runner:local
@@ -48,6 +53,10 @@ services:
     environment:
       TEST_DATABASE_URL: postgres://postgres:postgres@db:5432/joinup_test?sslmode=disable
       BACKEND_URL: http://app:8080
+      IMAP_HOST: ${IMAP_HOST:-imap.ethereal.email}
+      IMAP_PORT: ${IMAP_PORT:-993}
+      IMAP_USERNAME: ${IMAP_USERNAME:-${EMAIL_USERNAME:-}}
+      IMAP_PASSWORD: ${IMAP_PASSWORD:-${EMAIL_PASSWORD:-}}
       PGHOST: db
       PGPORT: "5432"
       PGUSER: postgres

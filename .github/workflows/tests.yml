@@ -37,6 +37,8 @@ jobs:
       - name: Unit → integration → e2e in Docker
         env:
           TEST_REPORT_DIR: ${{ github.workspace }}/app/test-report/ci
+          EMAIL_USERNAME: ${{ secrets.EMAIL_USERNAME }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           BUILD_NUMBER: ${{ github.run_number }}
           BUILD_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

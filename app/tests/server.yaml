@@ -3,3 +3,4 @@ jwt:
   secret: TEST_JWT_SECRET
 logging:
   type: prod
+two_factor_lock: 5s

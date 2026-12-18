@@ -3,6 +3,7 @@ package models
 import "time"
 
 type User struct {
+	TwoFactorEmail        string `json:"-"`
 	ID                    int
 	Name                  string
 	Age                   int

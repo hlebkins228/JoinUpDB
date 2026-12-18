@@ -33,9 +33,10 @@ const (
 )
 
 type Config struct {
-	DB      DBType        `yaml:"db"`
-	JWT     JWTConfig     `yaml:"jwt"`
-	Logging LoggingConfig `yaml:"logging"`
+	TwoFactorLock time.Duration `yaml:"two_factor_lock"`
+	DB            DBType        `yaml:"db"`
+	JWT           JWTConfig     `yaml:"jwt"`
+	Logging       LoggingConfig `yaml:"logging"`
 }
 
 type JWTConfig struct {

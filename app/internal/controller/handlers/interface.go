@@ -21,12 +21,15 @@ type EventService interface {
 }
 
 type UserService interface {
+	ChangePassword(ctx context.Context, id int, current, next string) error
 	CreateUser(ctx context.Context, user models.User) (int, error)
 	GetUser(ctx context.Context, id int) (*models.User, error)
 	UpdateUser(ctx context.Context, id int, user models.User) error
 	UploadImage(ctx context.Context, name string, data []byte) (int, error)
 	GetImage(ctx context.Context, id int) (*models.Image, error)
-	Auth(ctx context.Context, login, password string) (string, error)
+	Auth(ctx context.Context, login, password string) (service.AuthResult, error)
+	RequestTwoFactor(ctx context.Context, id int, email string) (service.AuthResult, error)
+	VerifyCode(ctx context.Context, id int, challenge, code string) (service.AuthResult, error)
 	CheckPerms(ctx context.Context, eventID int, userID int, role string) (bool, error)
 }
 

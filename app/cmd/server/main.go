@@ -157,7 +157,7 @@ func main() {
 
 	eventSvc := service.NewEventService(uow, eventRepo, userRepo, imageRepo)
 	jwtMgr := jwt.NewJwtManager(cfg.JWT.Secret)
-	userSvc := service.NewUserService(userRepo, imageRepo, eventRepo, &jwtMgr)
+	userSvc := service.NewUserService(userRepo, imageRepo, eventRepo, &jwtMgr, cfg.TwoFactorLock)
 	searchEngine := service.NewSearchEngine(eventRepo)
 	reviewSvc := service.NewReviewService(uow, reviewRepo, eventRepo)
 	validator := handlers.NewValidator()

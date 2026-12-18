@@ -15,14 +15,18 @@ import (
 )
 
 type UserService struct {
+	codes     *emailCodes
 	userRepo  UserRepo
 	imageRepo ImageRepo
 	eventRepo EventRepo
 	jwtMgr    *appjwt.JwtManager
 }
 
-func NewUserService(userRepo UserRepo, imageRepo ImageRepo, eventRepo EventRepo, jwtMgr *appjwt.JwtManager) UserService {
-	return UserService{userRepo: userRepo, imageRepo: imageRepo, eventRepo: eventRepo, jwtMgr: jwtMgr}
+func NewUserService(userRepo UserRepo, imageRepo ImageRepo, eventRepo EventRepo, jwtMgr *appjwt.JwtManager, lockDuration time.Duration) UserService {
+	if lockDuration <= 0 {
+		lockDuration = 5 * time.Minute
+	}
+	return UserService{codes: &emailCodes{lockDuration: lockDuration, pending: make(map[codeKey]*emailCode)}, userRepo: userRepo, imageRepo: imageRepo, eventRepo: eventRepo, jwtMgr: jwtMgr}
 }
 
 func (s *UserService) CreateUser(ctx context.Context, user models.User) (int, error) {
@@ -107,20 +111,24 @@ func (s *UserService) GetImage(ctx context.Context, id int) (*models.Image, erro
 	return image, nil
 }
 
-func (s *UserService) Auth(ctx context.Context, login, password string) (string, error) {
+func (s *UserService) Auth(ctx context.Context, login, password string) (AuthResult, error) {
 	user, err := s.userRepo.GetUserByLogin(ctx, login)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("%w: invalid login or password", exceptions.ErrInvalidCredentials)
+		return AuthResult{}, fmt.Errorf("%w: invalid login or password", exceptions.ErrInvalidCredentials)
 	}
 	if err != nil {
-		return "", err
+		return AuthResult{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", fmt.Errorf("%w: invalid login or password", exceptions.ErrInvalidCredentials)
+		return AuthResult{}, fmt.Errorf("%w: invalid login or password", exceptions.ErrInvalidCredentials)
 	}
 
-	return s.jwtMgr.NewToken(user.ID, user.Role)
+	if user.TwoFactorEmail != "" {
+		return s.codes.send(codeKey{user.ID, false}, user.TwoFactorEmail)
+	}
+	token, err := s.jwtMgr.NewToken(user.ID, user.Role)
+	return AuthResult{Token: token}, err
 }
 
 func (s *UserService) CheckPerms(ctx context.Context, eventID int, userID int, role string) (bool, error) {
@@ -143,4 +151,25 @@ func (s *UserService) CheckPerms(ctx context.Context, eventID int, userID int, r
 // по правилу математического округления half-up (0.05 → 0.1).
 func roundHalfUpTenth(x float64) float64 {
 	return math.Floor(x*10+0.5) / 10
+}
+
+func (s *UserService) ChangePassword(ctx context.Context, id int, current, next string) error {
+	user, err := s.userRepo.GetUser(ctx, id)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(current)) != nil {
+		return exceptions.ErrInvalidCredentials
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(next), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	if err = s.userRepo.ChangePassword(ctx, id, user.Password, string(hash)); err != nil {
+		return err
+	}
+	s.codes.mu.Lock()
+	delete(s.codes.pending, codeKey{id, false})
+	s.codes.mu.Unlock()
+	return nil
 }

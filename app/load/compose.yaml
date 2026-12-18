@@ -1,0 +1,35 @@
+services:
+  db:
+    extends:
+      file: ../tests/compose.yaml
+      service: db
+    cpuset: ${DB_CPU}
+    tmpfs: !reset []
+    volumes:
+      - data:/var/lib/postgresql/data
+
+  app:
+    extends:
+      file: ../tests/compose.yaml
+      service: app
+    image: ${RUN_IMAGE}
+    cpuset: ${APP_CPU}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  k6:
+    image: grafana/k6:1.4.2
+    cpuset: ${LOAD_CPU}
+    environment:
+      STAGES: ${STAGES}
+      ERROR_PERCENT: ${ERROR_PERCENT}
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./journey.js:/scenario.js:ro
+    command: ["run", "--quiet", "--no-summary", "--out", "json=/dev/stdout", "/scenario.js"]
+
+volumes:
+  data:

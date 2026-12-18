@@ -42,6 +42,7 @@ type UserResponseV2 struct {
 }
 
 type UserDetails struct {
+	TwoFactorEmail        string    `json:"two_factor_email,omitempty"`
 	ID                    int       `json:"id"`
 	Name                  string    `json:"name"`
 	Age                   int       `json:"age"`

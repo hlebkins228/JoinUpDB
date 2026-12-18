@@ -31,6 +31,7 @@ type mongoEventMember struct {
 }
 
 type mongoUser struct {
+	TwoFactorEmail        string    `bson:"two_factor_email"`
 	ID                    int       `bson:"_id"`
 	Name                  string    `bson:"name"`
 	Age                   int       `bson:"age"`
@@ -223,6 +224,7 @@ func (mu *mongoUser) toModel() *models.User {
 		TelegramLogin:         mu.TelegramLogin,
 		AvatarID:              mu.AvatarID,
 		Role:                  mu.Role,
+		TwoFactorEmail:        mu.TwoFactorEmail,
 		CreatedEventsCount:    mu.CreatedEventsCount,
 		JoinedEventsCount:     mu.JoinedEventsCount,
 		OrganizerRating:       mu.OrganizerRating,

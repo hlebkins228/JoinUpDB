@@ -182,3 +182,27 @@ func EnsureUserIndexes(ctx context.Context, client *mongo.Client, dbName string)
 	})
 	return err
 }
+
+func (r *UserRepo) SetTwoFactorEmail(ctx context.Context, id int, email string) error {
+	ctx, err := r.runFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = r.collection(usersCollection).UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"two_factor_email": email}})
+	return err
+}
+
+func (r *UserRepo) ChangePassword(ctx context.Context, id int, oldHash, newHash string) error {
+	ctx, err := r.runFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+	result, err := r.collection(usersCollection).UpdateOne(ctx, bson.M{"_id": id, "password": oldHash}, bson.M{"$set": bson.M{"password": newHash}})
+	if err != nil {
+		return err
+	}
+	if result.MatchedCount == 0 {
+		return exceptions.ErrInvalidCredentials
+	}
+	return nil
+}

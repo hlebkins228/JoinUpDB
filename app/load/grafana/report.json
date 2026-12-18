@@ -1,0 +1,650 @@
+{
+  "uid": "joinup-load",
+  "title": "JoinUp · Нагрузочные испытания",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "time": {
+    "from": "now-2h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "run",
+        "label": "Прогон",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "joinup-metrics"
+        },
+        "query": "select mode||' / '||profile||' / '||suite as __text, id as __value from run order by started desc",
+        "definition": "select mode||' / '||profile||' / '||suite as __text, id as __value from run order by started desc",
+        "refresh": 1,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Как читать отчёт",
+      "type": "text",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Каждый визит включает вход в JoinUp, поиск встреч в Москве и открытие карточки из выдачи. Между действиями пользователь ждёт 0,4–1,2 с. Единица наблюдения — завершённый HTTP-запрос. Короткие серии **smoke** проверяют сбор данных. Для выводов о производительности выберите серию **full**.\n\nСтупени **ramp** показывают, как меняются задержка, отказы и RPS с ростом числа пользователей. В **stress** оценка восстановления начинается в момент снижения нагрузки. Три прогона **steady** различаются долей обращений к карточке с ошибочным ID. Ожидаемый HTTP 422 и неожиданные отказы подсчитаны раздельно.\n\nТаблицы рассчитаны по полному плановому интервалу. Чтобы увидеть весь график старого прогона, откройте ссылку из журнала запусков ниже."
+      }
+    },
+    {
+      "id": 2,
+      "title": "Журнал запусков",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select id as \"Открыть прогон\", mode as \"Режим\", profile as \"Профиль\", started as \"Начало\", duration_s as \"Длительность, с\", (extract(epoch from started)*1000)::bigint::text as t0, (extract(epoch from started + duration_s*interval '1 second')*1000)::bigint::text as t1 from run order by started desc",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Открыть прогон"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Показать интервал прогона",
+                    "url": "/d/joinup-load/load?var-run=${__value.raw}&from=${__data.fields.t0}&to=${__data.fields.t1}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t0"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t1"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Условия измерения",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select mode as \"Режим\", profile as \"Профиль\", duration_s as \"Время, с\", planned_errors as \"План ошибок, %\", cpu_layout as \"Логические CPU\", left(app_image,19) as \"Образ сервера\" from run where id = ${run:sqlstring}",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Результат каждой фазы",
+      "type": "table",
+      "description": "Рабочий критерий лабораторной для фазы — p95 ≤ 500 мс и менее 1% неожиданных отказов. На ramp последняя ступень в пределах порогов и первая с нарушением показывают наблюдаемую границу.",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select name as \"Фаза\", users as \"Пользователи\", requests as \"Запросы\", round(rps::numeric,2) as \"RPS\", round(p95::numeric,2) as \"p95, мс\", round((failure_rate*100)::numeric,2) as \"Отказы, %\", case when requests=0 then 'Нет запросов' when p95<=500 and failure_rate<0.01 then 'В пределах порогов' else 'Порог нарушен' end as \"Оценка\" from phase_result where run_id = ${run:sqlstring} order by start_s",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Восстановление после пика",
+      "type": "table",
+      "description": "Для stress базовая фаза должна пройти критерий, а пиковая — нарушить его. Время отсчитывается до конца второго подряд непустого 10-секундного окна в пределах порогов после снижения числа пользователей. В других профилях таблица пуста.",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select result as \"Результат\", confirmed_s as \"Секунд до подтверждения\" from recovery where run_id = ${run:sqlstring}",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Сравнение длительных прогонов одной серии",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select r.profile as \"Профиль\", count(*) as \"Запросы\", round(100*avg(q.injected::int),2) as \"Введено ошибок, %\", round(100*avg((q.outcome='expected')::int),2) as \"Ожидаемые 422, %\", round(100*avg((q.outcome='failure')::int),2) as \"Отказы, %\", round((percentile_cont(0.95) within group(order by q.ms))::numeric,2) as \"p95, мс\", round(count(*)::numeric/r.duration_s,2) as \"Средний RPS\" from run r join measured_request q on q.run_id=r.id where r.suite=(select suite from run where id=${run:sqlstring}) and r.profile like 'steady-%' group by r.id order by planned_errors",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Задержка по операциям · p95 за 5 с",
+      "type": "timeseries",
+      "description": "Клиентское время включает ожидание соединения, отправку, ожидание ответа и чтение тела.",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select date_bin('5 seconds',at,(select started from run where id=${run:sqlstring})) as time, operation as metric, percentile_cont(0.95) within group(order by ms) as value from measured_request where run_id = ${run:sqlstring} group by 1,2 order by 1",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Распределение задержек",
+      "type": "table",
+      "description": "Каждый запрос имеет одинаковый вес. p99 — задержка, в которую укладываются 99% наблюдений.",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select coalesce(operation,'Все операции') as \"Операция\", count(*) as \"Запросы\", round((percentile_cont(0.5) within group(order by ms))::numeric,2) as \"p50, мс\", round((percentile_cont(0.75) within group(order by ms))::numeric,2) as \"p75, мс\", round((percentile_cont(0.9) within group(order by ms))::numeric,2) as \"p90, мс\", round((percentile_cont(0.95) within group(order by ms))::numeric,2) as \"p95, мс\", round((percentile_cont(0.99) within group(order by ms))::numeric,2) as \"p99, мс\" from measured_request where run_id = ${run:sqlstring} group by rollup(operation)",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Гистограмма задержек",
+      "type": "barchart",
+      "description": "По оси X — интервалы миллисекунд [левая, правая граница), по оси Y — количество запросов.",
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "with bins as (select * from (values (0,1),(1,5),(5,10),(10,25),(25,50),(50,100),(100,250),(250,500),(500,1000),(1000,3000),(3000,null)) b(lo,hi)) select case when hi is null then '≥3000' else lo||'–'||hi end as \"мс\", count(q.ms) as \"Запросы\" from bins left join measured_request q on run_id = ${run:sqlstring} and ms>=lo and (hi is null or ms<hi) group by lo,hi order by lo",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Плановое число пользователей",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, users as \"Пользователи\" from rps_second s join phase p using(run_id) where run_id = ${run:sqlstring} and sec>=start_s and sec<end_s order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Пропускная способность и ошибки по секундам",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, rps as \"Все запросы\", expected as \"Ожидаемые 422\", failures as \"Неожиданные отказы\" from rps_second where run_id = ${run:sqlstring} order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Распределение секундного RPS",
+      "type": "table",
+      "description": "Единица наблюдения — секунда плановой нагрузки, в том числе с нулём завершённых запросов.",
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select min(rps) as \"Мин.\", round(avg(rps),2) as \"Среднее\", round((percentile_cont(0.5) within group(order by rps))::numeric,2) as \"p50\", round((percentile_cont(0.75) within group(order by rps))::numeric,2) as \"p75\", round((percentile_cont(0.9) within group(order by rps))::numeric,2) as \"p90\", round((percentile_cont(0.95) within group(order by rps))::numeric,2) as \"p95\", round((percentile_cont(0.99) within group(order by rps))::numeric,2) as \"p99\", max(rps) as \"Макс.\" from rps_second where run_id = ${run:sqlstring}",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Загрузка CPU",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, component as metric, cpu as value from measured_resource where run_id = ${run:sqlstring} order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "Использование RAM",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, component as metric, ram as value from measured_resource where run_id = ${run:sqlstring} order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "title": "Чтение с диска",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, component as metric, read_bps as value from measured_resource where run_id = ${run:sqlstring} order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "title": "Запись на диск",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select at as time, component as metric, write_bps as value from measured_resource where run_id = ${run:sqlstring} order by at",
+          "rawQuery": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "title": "Ресурсы по компонентам",
+      "type": "table",
+      "description": "Опрос Docker Engine примерно раз в секунду. 100% CPU соответствует одному логическому CPU. RAM исключает неактивный файловый кеш. Дисковые скорости получены из разности накопительных счётчиков блочного I/O.",
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          },
+          "rawSql": "select component as \"Компонент\", m as \"Метрика\", round(min(v)::numeric,2) as \"Мин.\", round(avg(v)::numeric,2) as \"Среднее\", round((percentile_cont(0.5) within group(order by v))::numeric,2) as \"Медиана\", round(max(v)::numeric,2) as \"Макс.\" from measured_resource cross join lateral (values ('CPU, % ядра',cpu),('RAM, МиБ',ram/1048576.0),('Чтение, Б/с',read_bps),('Запись, Б/с',write_bps)) as metric(m,v) where run_id = ${run:sqlstring} group by component,m order by component,m",
+          "rawQuery": true,
+          "format": "table",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

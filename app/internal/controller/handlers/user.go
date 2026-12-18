@@ -3,6 +3,7 @@ package handlers
 import (
 	"JoinUp/internal/controller/dto"
 	"JoinUp/internal/exceptions"
+	"JoinUp/internal/service"
 	"JoinUp/internal/settings"
 	"JoinUp/internal/utils"
 	"context"
@@ -121,6 +122,9 @@ func (h *UserHandler) GetUser(c *echo.Context) error {
 	}
 
 	profile := dto.UserFromModel(user)
+	if id := utils.GetUserID(c); id != nil && *id == user.ID {
+		profile.TwoFactorEmail = user.TwoFactorEmail
+	}
 	if apiVersion(c) == "v2" {
 		return c.JSON(http.StatusOK, dto.UserResponseV2{UserDetails: profile.UserDetails, ImageID: profile.AvatarID})
 	}
@@ -297,16 +301,79 @@ func (h *UserHandler) Auth(c *echo.Context) error {
 	}
 	c.Response().Header().Set("Cache-Control", "no-store")
 
-	token, err := h.userSvc.Auth(c.Request().Context(), req.Login, req.Password)
+	result, err := h.userSvc.Auth(c.Request().Context(), req.Login, req.Password)
 	if errors.Is(err, exceptions.ErrInvalidCredentials) {
 		h.logger.Info("error on auth: invalid credentials", zap.Error(err))
 		return c.JSON(http.StatusUnauthorized, dto.Msg{Msg: err.Error()})
 	}
-	if err != nil {
+	return h.authResponse(c, result, err)
+}
+
+func (h *UserHandler) TwoFactor(c *echo.Context) error {
+	var req struct {
+		Email     string `json:"email"`
+		Challenge string `json:"challenge"`
+		Code      string `json:"code"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
+	}
+	ctx := c.Request().Context()
+	id := utils.GetUserID(c)
+	if id != nil && req.Challenge == "" {
+		result, err := h.userSvc.RequestTwoFactor(ctx, *id, req.Email)
+		return h.authResponse(c, result, err)
+	}
+	userID := 0
+	if id != nil {
+		userID = *id
+	}
+	result, err := h.userSvc.VerifyCode(ctx, userID, req.Challenge, req.Code)
+	return h.authResponse(c, result, err)
+}
+
+func (h *UserHandler) authResponse(c *echo.Context, result service.AuthResult, err error) error {
+	c.Response().Header().Set("Cache-Control", "no-store")
+	switch {
+	case errors.Is(err, service.ErrCode), errors.Is(err, service.ErrEmail):
+		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
+	case errors.Is(err, service.ErrLimit), errors.Is(err, service.ErrCooldown):
+		return c.JSON(http.StatusTooManyRequests, dto.Msg{Msg: err.Error()})
+	case errors.Is(err, service.ErrDelivery):
+		h.logger.Error("SMTP delivery failed", zap.Error(err))
+		return c.JSON(http.StatusServiceUnavailable, dto.Msg{Msg: service.ErrDelivery.Error()})
+	case err != nil:
 		h.logger.Error("error on auth", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
+	if result.Challenge != "" {
+		return c.JSON(http.StatusAccepted, result)
+	}
+	if result.Token == "" {
+		return c.NoContent(http.StatusNoContent)
+	}
+	c.Response().Header().Set(settings.AuthHeader, "Bearer "+result.Token)
+	return c.JSON(http.StatusOK, result)
+}
 
-	c.Response().Header().Set(settings.AuthHeader, "Bearer "+token)
-	return c.JSON(http.StatusOK, dto.AuthResponse{Token: token})
+func (h *UserHandler) ChangePassword(c *echo.Context) error {
+	var req struct {
+		Current string `json:"current_password" validate:"required"`
+		Next    string `json:"new_password" validate:"required,min=6,nefield=Current"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
+	}
+	if c.Validate(&req) != nil || len(req.Next) > 72 {
+		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: "новый пароль должен отличаться от текущего и содержать минимум 6 символов и максимум 72 байта"})
+	}
+	err := h.userSvc.ChangePassword(c.Request().Context(), *utils.GetUserID(c), req.Current, req.Next)
+	if errors.Is(err, exceptions.ErrInvalidCredentials) {
+		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: "неверный текущий пароль"})
+	}
+	if err != nil {
+		h.logger.Error("error on password change", zap.Error(err))
+		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+	}
+	return c.NoContent(http.StatusNoContent)
 }

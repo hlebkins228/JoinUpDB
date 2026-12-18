@@ -50,30 +50,32 @@ func (r eventRow) toModel() *models.Event {
 }
 
 type userRow struct {
-	id            int
-	name          string
-	age           int
-	login         string
-	passwordHash  string
-	createdAt     time.Time
-	city          string
-	telegramLogin *string
-	avatarID      *int
-	role          string
+	twoFactorEmail string
+	id             int
+	name           string
+	age            int
+	login          string
+	passwordHash   string
+	createdAt      time.Time
+	city           string
+	telegramLogin  *string
+	avatarID       *int
+	role           string
 }
 
 func (r userRow) toModel() *models.User {
 	return &models.User{
-		ID:            r.id,
-		Name:          r.name,
-		Age:           r.age,
-		Login:         r.login,
-		Password:      r.passwordHash,
-		CreatedAt:     r.createdAt,
-		City:          r.city,
-		TelegramLogin: r.telegramLogin,
-		AvatarID:      r.avatarID,
-		Role:          r.role,
+		ID:             r.id,
+		Name:           r.name,
+		Age:            r.age,
+		Login:          r.login,
+		Password:       r.passwordHash,
+		CreatedAt:      r.createdAt,
+		City:           r.city,
+		TelegramLogin:  r.telegramLogin,
+		AvatarID:       r.avatarID,
+		Role:           r.role,
+		TwoFactorEmail: r.twoFactorEmail,
 	}
 }
 

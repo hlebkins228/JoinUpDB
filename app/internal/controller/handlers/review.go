@@ -99,7 +99,7 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on create review", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	response := dto.ReviewFromModel(resp)

@@ -75,7 +75,7 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
 	}
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 	event := dto.EventFromModel(model)
 	categoryIDs := make([]int, 0, len(event.Categories))

@@ -9,4 +9,4 @@ FROM debian:bookworm-slim
 WORKDIR /app
 COPY --from=build /out/ ./
 COPY config.docker.yaml config.yaml
-CMD ["sh", "-ec", "./migrations up; export JWT_SECRET=\"${JWT_SECRET:-$(cat /proc/sys/kernel/random/uuid)}\"; POSTGRES_USER=joinup_user POSTGRES_PASSWORD=user exec ./server"]
+CMD ["./server"]

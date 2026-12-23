@@ -353,10 +353,14 @@ docker compose up --build -d
 
 Откройте [страницу управления](http://127.0.0.1:8080/management). Если порт занят, задайте `JOINUP_PORT=8090` перед запуском. Остановить сервисы можно командой `docker compose down`. Данные PostgreSQL сохраняются в томе `postgres_data`.
 
-- `/` и `/reserved/` отдают `static/index.html`, `/documentation` отдаёт раздел WebLab №1 из README.
+- `/` открывает JoinUp, `/mirror/` — отдельную сборку с собственным бэкендом. `/reserved/` отдаёт `static/index.html`, `/documentation` отдаёт раздел WebLab №1 из README.
 - NGINX проксирует REST API на Go. Swagger для каждой версии доступен по `/api/v1/docs` и `/api/v2/docs`.
 - `/legacy` открывает существующую React SPA с API v2. Для выбора адресов и карт задайте `VITE_YANDEX_MAPS_API_KEY` и `VITE_YANDEX_SUGGEST_API_KEY` в `.env` перед сборкой.
 - `/status` показывает счётчики NGINX. `/health` проверяет NGINX, `/ready` проверяет API и подключение к PostgreSQL.
 - `/admin` открывает Adminer. Выберите **PostgreSQL**, сервер `db`, базу `join_up`, пользователя `postgres` и пароль `postgres` или значение `POSTGRES_PASSWORD`, заданное при первом запуске. Compose публикует только NGINX на `127.0.0.1`.
 
-Go применяет миграции при старте и обслуживает API под ролью `joinup_user`. Чтобы сохранить действующие JWT после перезапуска, задайте `JWT_SECRET` в `.env`.
+Сервис `migrate` применяет миграции перед запуском API. Все экземпляры используют общий `JWT_SECRET` из `.env` или автоматически созданный секрет из тома `jwt`. Пароль потоковой репликации хранится в томе `replication`. Данные реплики находятся в отдельном томе `replica_data`.
+
+[Схема и команды для демонстрации балансировки, репликации и HTTP-заголовков](deployment.md)
+
+[Нагрузочное тестирование с k6](load/README.md) · [Результаты прогона](load/report.md)

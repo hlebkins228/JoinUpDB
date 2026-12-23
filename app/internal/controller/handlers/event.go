@@ -67,7 +67,7 @@ func (h *EventHandler) CreateEvent(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
 	} else if err != nil {
 		h.logger.Error("error on create event", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	c.Response().Header().Set("Location", resourceLocation(c, "events", id))
@@ -301,7 +301,7 @@ func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on update event", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -355,7 +355,7 @@ func (h *EventHandler) JoinEvent(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on join event", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -400,7 +400,7 @@ func (h *EventHandler) LeaveEvent(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on leave event", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -475,7 +475,7 @@ func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on upload event image", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	c.Response().Header().Set("Location", resourceLocation(c, "images", imageID))
@@ -557,7 +557,7 @@ func (h *EventHandler) addEventCategories(c *echo.Context, eventID int, category
 	}
 	if err != nil {
 		h.logger.Error("error on add event category", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -608,7 +608,7 @@ func (h *EventHandler) DeleteEvent(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on delete event", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)

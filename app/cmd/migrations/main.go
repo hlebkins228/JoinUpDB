@@ -38,4 +38,9 @@ func main() {
 	if err := appmigrations.Run(ctx, db, command, args...); err != nil {
 		log.Fatalf("run migrations command %q: %v", command, err)
 	}
+	if password := os.Getenv("REPLICATION_PASSWORD"); password != "" && command == "up" {
+		if err := appmigrations.ConfigureReplication(ctx, db, password); err != nil {
+			log.Fatalf("configure replication: %v", err)
+		}
+	}
 }

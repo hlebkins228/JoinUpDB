@@ -43,6 +43,15 @@ TODO:
 */
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "ready" {
+		resp, err := http.Get("http://127.0.0.1:" + os.Getenv("SERVER_PORT") + "/ready")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		resp.Body.Close()
+		return
+	}
+
 	ctx, ctxCancel := signal.NotifyContext(context.Background(),
 		os.Interrupt,
 		syscall.SIGTERM,
@@ -80,6 +89,7 @@ func main() {
 	}
 
 	var (
+		reader     echo.MiddlewareFunc
 		uow        service.UOW
 		eventRepo  service.EventRepo
 		userRepo   service.UserRepo
@@ -99,6 +109,20 @@ func main() {
 
 		if err := connPool.Ping(ctx); err != nil {
 			logger.Fatal("Unable to ping DB", zap.Error(err))
+		}
+
+		var primary *pgxpool.Pool
+		if host := os.Getenv("PRIMARY_HOST"); host != "" {
+			config := connPool.Config()
+			config.ConnConfig.Host = host
+			primary, err = pgxpool.NewWithConfig(ctx, config)
+			if err != nil {
+				logger.Fatal("Unable to configure primary", zap.Error(err))
+			}
+			defer primary.Close()
+		}
+		if connPool.Config().ConnConfig.User == "joinup_reader" {
+			reader = readOnly(primary, connPool)
 		}
 
 		logger.Info("postgres db connection success")
@@ -169,6 +193,9 @@ func main() {
 	validator := handlers.NewValidator()
 
 	server := controller.NewServer(ctx, logger, &eventSvc, &userSvc, &searchEngine, &validator, &jwtMgr, &reviewSvc)
+	if reader != nil {
+		server.Use(reader)
+	}
 	server.GET("/ready", func(c *echo.Context) error {
 		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
 		defer cancel()

@@ -1,11 +1,40 @@
+x-server: &server
+  image: ${COMPOSE_PROJECT_NAME}-app
+  pull_policy: never
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  volumes:
+    - jwt:/shared:ro
+  command: [sh, -ec, 'export JWT_SECRET="$${JWT_SECRET:-$$(cat /shared/jwt)}"; exec ./server']
+  healthcheck:
+    test: ["CMD", "./server", "ready"]
+    start_interval: 1s
+    start_period: 5s
+    interval: 5s
+    timeout: 4s
+    retries: 5
+
+x-reader: &reader
+  POSTGRES_DB: join_up
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: joinup_reader
+  POSTGRES_PASSWORD: reader
+  SERVER_HOST: 0.0.0.0
+  JWT_SECRET: ${JWT_SECRET:-}
+
 services:
   db:
     image: postgres:16.6-bookworm
+    entrypoint: [sh, /docker-entrypoint-initdb.d/primary.sh]
+    command: [postgres, -c, wal_keep_size=256MB]
     environment:
       POSTGRES_DB: join_up
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
+      - ./postgres/primary.sh:/docker-entrypoint-initdb.d/primary.sh:ro
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, join_up]
@@ -13,7 +42,8 @@ services:
       timeout: 3s
       retries: 20
 
-  app:
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-app
     build: ./app
     depends_on:
       db:
@@ -24,9 +54,66 @@ services:
       POSTGRES_PORT: "5432"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      SERVER_HOST: 0.0.0.0
+    volumes:
+      - jwt:/shared
+      - replication:/replication
+    command:
+      - sh
+      - -ec
+      - |
+        for file in /shared/jwt /replication/password; do
+          if [ ! -s "$$file" ]; then cat /proc/sys/kernel/random/uuid > "$$file"; fi
+        done
+        export REPLICATION_PASSWORD=$$(cat /replication/password)
+        exec ./migrations up
+
+  db-replica:
+    image: postgres:16.6-bookworm
+    user: postgres
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - replica_data:/var/lib/postgresql/data
+      - replication:/replication:ro
+      - ./postgres/replica.sh:/replica.sh:ro
+    entrypoint: [sh, /replica.sh]
+    healthcheck:
+      test: [CMD-SHELL, "psql -U postgres -d join_up -Atc 'select pg_is_in_recovery()' | grep -qx t"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    <<: *server
+    environment:
+      <<: *reader
+      POSTGRES_USER: joinup_user
+      POSTGRES_PASSWORD: user
       SERVER_PORT: "8080"
-      JWT_SECRET: ${JWT_SECRET:-}
+
+  app-read-1:
+    <<: *server
+    environment:
+      <<: *reader
+      SERVER_PORT: "8081"
+
+  app-read-2:
+    <<: *server
+    environment:
+      <<: *reader
+      SERVER_PORT: "8082"
+
+  app-mirror:
+    <<: *server
+    depends_on:
+      db-replica:
+        condition: service_healthy
+    environment:
+      <<: *reader
+      SERVER_PORT: "8083"
+      POSTGRES_HOST: db-replica
+      PRIMARY_HOST: db
 
   adminer:
     image: adminer:5.5.1-standalone
@@ -34,6 +121,9 @@ services:
       ADMINER_DEFAULT_SERVER: db
 
   nginx:
+    depends_on:
+      app:
+        condition: service_healthy
     build:
       context: .
       dockerfile: nginx/Dockerfile
@@ -45,3 +135,6 @@ services:
 
 volumes:
   postgres_data:
+  replica_data:
+  jwt:
+  replication:

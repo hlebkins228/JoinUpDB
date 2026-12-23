@@ -78,7 +78,7 @@ func (h *UserHandler) CreateUser(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on create user", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	c.Response().Header().Set("Location", resourceLocation(c, "users", id))
@@ -176,7 +176,7 @@ func (h *UserHandler) UpdateUser(c *echo.Context) error {
 	}
 	if err != nil {
 		h.logger.Error("error on update user", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -220,7 +220,7 @@ func (h *UserHandler) UploadImage(c *echo.Context) error {
 	id, err := h.userSvc.UploadImage(c.Request().Context(), fileHeader.Filename, data)
 	if err != nil {
 		h.logger.Error("error on upload image", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return writeError(c, err)
 	}
 
 	c.Response().Header().Set("Location", resourceLocation(c, "images", id))

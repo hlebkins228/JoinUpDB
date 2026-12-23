@@ -1,0 +1,14 @@
+.git
+.agents
+.aws
+.codex
+app
+api-tools
+**/node_modules
+**/dist
+**/.env*
+**/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
+report/*
+!report/ui-search.png

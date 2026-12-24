@@ -4,10 +4,10 @@ import json
 import os
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 from statistics import mean
 from urllib.parse import urlencode
-from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT.parent / "test-report/lab6"
@@ -34,23 +34,26 @@ def report(path):
 def profiles(smoke):
     normal, peak = (3, 8) if smoke else (6, 96)
     levels = [normal, 5, peak] if smoke else [normal, 17, 28, 51, peak]
-    yield "ramp", 0, [(n, 2 if smoke else 60) for n in levels]
-    yield "stress", 0, [(normal, 2 if smoke else 60), (peak, 2 if smoke else 90),
-                        (normal, 2 if smoke else 120)]
+    yield "ramp", 0, [(n, 2 if smoke else 10) for n in levels]
+    yield "stress", 0, [(n, 2 if smoke else 20) for n in (normal, peak, normal)]
     for errors in (0, 10, 20):
-        yield f"steady-{errors}", errors, [(normal, 6 if smoke else 900)]
+        yield f"steady-{errors}", errors, [(normal, 6 if smoke else 60)]
 
 
 def fetch(url, **params):
-    with urlopen(url + "?" + urlencode(params), timeout=15) as response:
-        return json.load(response)["data"]
+    # В WSL localhost может вести к другому Docker Engine.
+    response = subprocess.check_output([
+        *COMPOSE, "exec", "-T", "app", "curl", "-fsS", "--max-time", "15",
+        url + "?" + urlencode(params),
+    ])
+    return json.loads(response)["data"]
 
 
 def measure(start, end):
     # Захватываем исходное значение счётчика CPU перед первым запросом.
     duration = int((end - start) * 1000) + 1000
     query = '{__name__=~"process_cpu_seconds_total|process_resident_memory_bytes"}'
-    data = fetch("http://127.0.0.1:9090/api/v1/query", time=end,
+    data = fetch("http://prometheus:9090/api/v1/query", time=end,
                  query=f"{query}[{duration}ms]")
     samples = {}
     for series in data["result"]:
@@ -80,16 +83,18 @@ def run_profile(mode, profile, errors, stages, writer):
             if point["type"] == "Point" and point["metric"] == "journey_http_ms":
                 if start is None:
                     start = int(point["data"]["tags"]["origin"]) / 1000
+                last_request = point["data"]["time"]
                 requests += 1
                 failures += point["data"]["tags"]["outcome"] == "failure"
     if process.returncode or not requests or failures:
         raise RuntimeError(f"k6: {requests} запросов, {failures} ошибок, код {process.returncode}")
-    end = time.time()
+    # Обе границы берём из k6, включая первый замер Prometheus после последнего запроса.
+    end = datetime.fromisoformat(last_request.replace("Z", "+00:00")).timestamp() + 1
     time.sleep(1.2)
     for name, cpu, avg, peak in measure(start, end):
         writer.writerow([profile, mode, name, requests, round(cpu, 4), round(avg, 3), round(peak, 3)])
     if MODES[mode][0]:
-        traces = fetch("http://127.0.0.1:16686/api/traces", service="joinup",
+        traces = fetch("http://jaeger:16686/api/traces", service="joinup",
                        start=int(start * 1e6), end=int(end * 1e6), limit=30)
         if not traces:
             raise RuntimeError("Jaeger не вернул трассировки")

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: JoinUp
+    type: file
+    options:
+      path: /var/lib/joinup

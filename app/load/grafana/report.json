@@ -1,0 +1,261 @@
+{
+  "uid": "joinup-lab6",
+  "title": "JoinUp · ЛР 6",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Приложение · CPU на запрос, мс",
+      "type": "barchart",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario, max(1000 * cpu / requests) FILTER (WHERE mode = 'base') AS base, max(1000 * cpu / requests) FILTER (WHERE mode = 'trace') AS trace, max(1000 * cpu / requests) FILTER (WHERE mode = 'debug') AS debug, max(1000 * cpu / requests) FILTER (WHERE mode = 'both') AS both\nFROM measurements WHERE component = 'app'\nGROUP BY scenario ORDER BY scenario",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "vertical",
+        "showValue": "never",
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Приложение · средняя RSS, МиБ",
+      "type": "barchart",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario, max(avg_mib) FILTER (WHERE mode = 'base') AS base, max(avg_mib) FILTER (WHERE mode = 'trace') AS trace, max(avg_mib) FILTER (WHERE mode = 'debug') AS debug, max(avg_mib) FILTER (WHERE mode = 'both') AS both\nFROM measurements WHERE component = 'app'\nGROUP BY scenario ORDER BY scenario",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "vertical",
+        "showValue": "never",
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Приложение · изменения относительно base в том же сценарии",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT m.scenario AS \"Сценарий\", m.mode AS \"Режим\", m.requests AS \"Запросы\",\n m.cpu AS \"CPU, с\", 1000*m.cpu/m.requests AS \"мс/запрос\",\n 100*(m.cpu*b.requests/nullif(b.cpu*m.requests,0)-1) AS \"Δ мс/запрос, %\",\n m.avg_mib AS \"RSS ср., МиБ\", m.avg_mib-b.avg_mib AS \"Δ RSS, МиБ\", m.peak_mib AS \"RSS пик, МиБ\"\nFROM measurements m JOIN measurements b USING (scenario,component)\nWHERE m.component='app' AND b.mode='base'\nORDER BY m.scenario, array_position(ARRAY['base','trace','debug','both'],m.mode)",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Мониторинг и трассировка · за все сценарии",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT component AS \"Процесс\", sum(cpu) AS \"CPU всего, с\", max(peak_mib) AS \"RSS пик, МиБ\"\nFROM measurements WHERE component <> 'app' GROUP BY component ORDER BY component DESC",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Prometheus · по сценариям",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario AS \"Сценарий\", mode AS \"Режим\", cpu AS \"CPU, с\", avg_mib AS \"RSS ср., МиБ\", peak_mib AS \"RSS пик, МиБ\"\nFROM measurements WHERE component='prometheus'\nORDER BY scenario, array_position(ARRAY['base','trace','debug','both'],mode)",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Grafana · по сценариям",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario AS \"Сценарий\", mode AS \"Режим\", cpu AS \"CPU, с\", avg_mib AS \"RSS ср., МиБ\", peak_mib AS \"RSS пик, МиБ\"\nFROM measurements WHERE component='grafana'\nORDER BY scenario, array_position(ARRAY['base','trace','debug','both'],mode)",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Jaeger · по сценариям",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "joinup-metrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 18
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scenario AS \"Сценарий\", mode AS \"Режим\", cpu AS \"CPU, с\", avg_mib AS \"RSS ср., МиБ\", peak_mib AS \"RSS пик, МиБ\"\nFROM measurements WHERE component='jaeger'\nORDER BY scenario, array_position(ARRAY['base','trace','debug','both'],mode)",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "joinup-metrics"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 3
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

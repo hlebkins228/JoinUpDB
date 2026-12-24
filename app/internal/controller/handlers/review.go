@@ -59,7 +59,7 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 
 	var author *dto.ReviewAuthor
 	if apiVersion(c) == "v2" {
-		user, err := h.userSvc.GetUser(c.Request().Context(), *userID)
+		user, err := h.userSvc.GetUser(serviceContext(c, h.logger, "userSvc.GetUser"), *userID)
 		if errors.Is(err, exceptions.ErrNotFound) {
 			return c.JSON(http.StatusUnauthorized, dto.Msg{Msg: MsgAuthError})
 		}
@@ -69,7 +69,7 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 		}
 		author = &dto.ReviewAuthor{ID: user.ID, Name: user.Name, AvatarID: user.AvatarID}
 	}
-	resp, err := h.reviewSvc.CreateReview(c.Request().Context(), req.EventID, *userID, req.Rating, req.Text)
+	resp, err := h.reviewSvc.CreateReview(serviceContext(c, h.logger, "reviewSvc.CreateReview"), req.EventID, *userID, req.Rating, req.Text)
 	if errors.Is(err, exceptions.ErrInvalidPayload) {
 		h.logger.Info("error on create review: invalid payload", zap.Error(err))
 		if apiVersion(c) == "v2" {
@@ -132,7 +132,7 @@ func (h *ReviewHandler) ListReviews(c *echo.Context) error {
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	resp, err := h.reviewSvc.ListReviews(c.Request().Context(), req.EventID)
+	resp, err := h.reviewSvc.ListReviews(serviceContext(c, h.logger, "reviewSvc.ListReviews"), req.EventID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on list reviews: event not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})

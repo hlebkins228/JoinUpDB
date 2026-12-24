@@ -1,0 +1,77 @@
+name: joinup-lab6
+services:
+  db:
+    extends:
+      file: ../tests/compose.yaml
+      service: db
+    pull_policy: missing
+    volumes:
+      - ./report.sql:/docker-entrypoint-initdb.d/report.sql:ro
+
+  app:
+    image: golang:1.25.5-bookworm
+    working_dir: /app
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../test-report/lab6/bin:/opt/joinup:ro
+      - ../tests/server.yaml:/app/config.yaml:ro
+    command: ["sh", "-ec", "/opt/joinup/migrations up; exec /opt/joinup/server"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: joinup_test
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8080"
+      TRACING: ${TRACING:-false}
+      DEBUG_LOGGING: ${DEBUG_LOGGING:-false}
+      OTEL_SERVICE_NAME: joinup
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      METRICS_ADDR: ":9091"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  k6:
+    image: grafana/k6:1.4.2
+    environment:
+      - STAGES
+      - ERROR_PERCENT
+      - K6_NO_USAGE_REPORT=true
+    volumes:
+      - ./journey.js:/scenario.js:ro
+    command: ["run", "--quiet", "--summary-mode=disabled", "--out", "json=/dev/stdout", "/scenario.js"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    environment:
+      MEMORY_MAX_TRACES: "10000"
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    ports:
+      - "127.0.0.1:3030:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/joinup/report.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/report.json:/var/lib/joinup/report.json:ro
+    depends_on:
+      db:
+        condition: service_healthy

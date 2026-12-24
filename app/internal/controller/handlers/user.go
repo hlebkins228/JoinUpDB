@@ -64,7 +64,7 @@ func (h *UserHandler) CreateUser(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: "password must be at most 72 bytes"})
 	}
 
-	id, err := h.userSvc.CreateUser(c.Request().Context(), req.ToModel())
+	id, err := h.userSvc.CreateUser(serviceContext(c, h.logger, "userSvc.CreateUser"), req.ToModel())
 	if errors.Is(err, exceptions.ErrAlreadyExists) {
 		h.logger.Info("error on create user: login already exists", zap.Error(err))
 		return c.JSON(http.StatusConflict, dto.Msg{Msg: err.Error()})
@@ -110,7 +110,7 @@ func (h *UserHandler) GetUser(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	user, err := h.userSvc.GetUser(c.Request().Context(), req.ID)
+	user, err := h.userSvc.GetUser(serviceContext(c, h.logger, "userSvc.GetUser"), req.ID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on get user: user not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -169,7 +169,7 @@ func (h *UserHandler) UpdateUser(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	err := h.userSvc.UpdateUser(c.Request().Context(), *userID, req.ToModel())
+	err := h.userSvc.UpdateUser(serviceContext(c, h.logger, "userSvc.UpdateUser"), *userID, req.ToModel())
 	if errors.Is(err, exceptions.ErrNotExists) || errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on update user: reference not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -217,7 +217,7 @@ func (h *UserHandler) UploadImage(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	id, err := h.userSvc.UploadImage(c.Request().Context(), fileHeader.Filename, data)
+	id, err := h.userSvc.UploadImage(serviceContext(c, h.logger, "userSvc.UploadImage"), fileHeader.Filename, data)
 	if err != nil {
 		h.logger.Error("error on upload image", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
@@ -251,7 +251,7 @@ func (h *UserHandler) GetImage(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	image, err := h.userSvc.GetImage(c.Request().Context(), req.ID)
+	image, err := h.userSvc.GetImage(serviceContext(c, h.logger, "userSvc.GetImage"), req.ID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on get image: image not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -297,7 +297,7 @@ func (h *UserHandler) Auth(c *echo.Context) error {
 	}
 	c.Response().Header().Set("Cache-Control", "no-store")
 
-	token, err := h.userSvc.Auth(c.Request().Context(), req.Login, req.Password)
+	token, err := h.userSvc.Auth(serviceContext(c, h.logger, "userSvc.Auth"), req.Login, req.Password)
 	if errors.Is(err, exceptions.ErrInvalidCredentials) {
 		h.logger.Info("error on auth: invalid credentials", zap.Error(err))
 		return c.JSON(http.StatusUnauthorized, dto.Msg{Msg: err.Error()})

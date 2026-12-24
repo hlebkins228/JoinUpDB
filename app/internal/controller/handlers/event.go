@@ -58,7 +58,7 @@ func (h *EventHandler) CreateEvent(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	id, err := h.eventSvc.CreateEvent(c.Request().Context(), req.ToModel(), *userID)
+	id, err := h.eventSvc.CreateEvent(serviceContext(c, h.logger, "eventSvc.CreateEvent"), req.ToModel(), *userID)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		h.logger.Info("error on create event: reference not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -98,7 +98,7 @@ func (h *EventHandler) GetEvent(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	event, err := h.eventSvc.GetEvent(c.Request().Context(), req.ID)
+	event, err := h.eventSvc.GetEvent(serviceContext(c, h.logger, "eventSvc.GetEvent"), req.ID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on get event: event not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -155,7 +155,7 @@ func (h *EventHandler) SearchEvents(c *echo.Context) error {
 	}
 	req.CategoryIDs = uniquePositiveIDs(categoryIDs)
 
-	resp, err := h.search.SearchEvents(c.Request().Context(), req.ToModel())
+	resp, err := h.search.SearchEvents(serviceContext(c, h.logger, "search.SearchEvents"), req.ToModel())
 	if err != nil {
 		h.logger.Error("error on search events", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
@@ -191,7 +191,7 @@ func (h *EventHandler) ListCreatedEvents(c *echo.Context) error {
 		return err
 	}
 
-	resp, err := h.eventSvc.ListCreatedEvents(c.Request().Context(), *userID)
+	resp, err := h.eventSvc.ListCreatedEvents(serviceContext(c, h.logger, "eventSvc.ListCreatedEvents"), *userID)
 	if err != nil {
 		h.logger.Error("error on list created events", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
@@ -215,7 +215,7 @@ func (h *EventHandler) ListJoinedEvents(c *echo.Context) error {
 		return err
 	}
 
-	resp, err := h.eventSvc.ListJoinedEvents(c.Request().Context(), *userID)
+	resp, err := h.eventSvc.ListJoinedEvents(serviceContext(c, h.logger, "eventSvc.ListJoinedEvents"), *userID)
 	if err != nil {
 		h.logger.Error("error on list joined events", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
@@ -233,7 +233,7 @@ func (h *EventHandler) ListJoinedEvents(c *echo.Context) error {
 // @Failure 500 {object} dto.Msg
 // @Router /api/v1/categories [get]
 func (h *EventHandler) ListCategories(c *echo.Context) error {
-	resp, err := h.eventSvc.ListCategories(c.Request().Context())
+	resp, err := h.eventSvc.ListCategories(serviceContext(c, h.logger, "eventSvc.ListCategories"))
 	if err != nil {
 		h.logger.Error("error on list categories", zap.Error(err))
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
@@ -286,7 +286,7 @@ func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 		req.CategoryIDs = []int{}
 	}
 
-	err = h.eventSvc.UpdateEvent(c.Request().Context(), req.ToModel(), req.CategoryIDs)
+	err = h.eventSvc.UpdateEvent(serviceContext(c, h.logger, "eventSvc.UpdateEvent"), req.ToModel(), req.CategoryIDs)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		h.logger.Info("error on update event: reference not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -337,7 +337,7 @@ func (h *EventHandler) JoinEvent(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	err = h.eventSvc.JoinEvent(c.Request().Context(), req.ID, *userID)
+	err = h.eventSvc.JoinEvent(serviceContext(c, h.logger, "eventSvc.JoinEvent"), req.ID, *userID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on join event: event not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -390,7 +390,7 @@ func (h *EventHandler) LeaveEvent(c *echo.Context) error {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: getValidationMsg(err)})
 	}
 
-	err = h.eventSvc.LeaveEvent(c.Request().Context(), req.ID, *userID)
+	err = h.eventSvc.LeaveEvent(serviceContext(c, h.logger, "eventSvc.LeaveEvent"), req.ID, *userID)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		return c.NoContent(http.StatusNoContent)
 	}
@@ -464,7 +464,7 @@ func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	imageID, err := h.eventSvc.UploadEventImage(c.Request().Context(), req.ID, fileHeader.Filename, data)
+	imageID, err := h.eventSvc.UploadEventImage(serviceContext(c, h.logger, "eventSvc.UploadEventImage"), req.ID, fileHeader.Filename, data)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on upload event image: event not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -537,7 +537,7 @@ func (h *EventHandler) addEventCategories(c *echo.Context, eventID int, category
 		return err
 	}
 
-	err = h.eventSvc.AddEventCategories(c.Request().Context(), eventID, categoryIDs)
+	err = h.eventSvc.AddEventCategories(serviceContext(c, h.logger, "eventSvc.AddEventCategories"), eventID, categoryIDs)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		if apiVersion(c) == "v2" {
 			return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -598,7 +598,7 @@ func (h *EventHandler) DeleteEvent(c *echo.Context) error {
 		return err
 	}
 
-	err = h.eventSvc.DeleteEvent(c.Request().Context(), req.ID)
+	err = h.eventSvc.DeleteEvent(serviceContext(c, h.logger, "eventSvc.DeleteEvent"), req.ID)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("event not found on delete", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -625,7 +625,7 @@ func (h *EventHandler) UserFromContext(c *echo.Context) (*int, string, error) {
 }
 
 func (h *EventHandler) checkPerms(c *echo.Context, eventID int, userID int, role string) (bool, error) {
-	access, err := h.userSvc.CheckPerms(c.Request().Context(), eventID, userID, role)
+	access, err := h.userSvc.CheckPerms(serviceContext(c, h.logger, "userSvc.CheckPerms"), eventID, userID, role)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on check permissions: event not found", zap.Error(err))
 		return false, c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})

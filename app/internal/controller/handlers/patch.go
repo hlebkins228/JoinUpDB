@@ -70,7 +70,7 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	if allowed, err := h.checkPerms(c, id, *userID, role); !allowed {
 		return err
 	}
-	model, err := h.eventSvc.GetEvent(c.Request().Context(), id)
+	model, err := h.eventSvc.GetEvent(serviceContext(c, h.logger, "eventSvc.GetEvent"), id)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
 	}

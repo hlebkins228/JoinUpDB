@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 
 	"JoinUp/internal/controller"
 	"JoinUp/internal/controller/handlers"
+	"JoinUp/internal/observability"
 	"JoinUp/internal/repository/mongo"
 	"JoinUp/internal/repository/postgres"
 	"JoinUp/internal/service"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	mongodriver "go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -63,11 +66,25 @@ func main() {
 		panic("invalid logger type")
 	}
 
+	if observability.Debug {
+		loggerCfg.Level.SetLevel(zap.DebugLevel)
+		loggerCfg.Sampling = nil
+	}
 	logger, err := loggerCfg.Build()
 	if err != nil {
 		panic(err)
 	}
 	defer logger.Sync()
+	if observability.Tracing {
+		defer observability.Start(ctx, logger)()
+	}
+	if addr := os.Getenv("METRICS_ADDR"); addr != "" {
+		go func() {
+			if err := http.ListenAndServe(addr, promhttp.Handler()); err != nil {
+				logger.Fatal("metrics", zap.Error(err))
+			}
+		}()
+	}
 
 	port := os.Getenv("SERVER_PORT")
 	if port == "" {
@@ -89,7 +106,14 @@ func main() {
 	switch cfg.DB {
 	case settings.DBTypePostgres:
 		connString := settings.ReadDbConnectionConfig()
-		connPool, err := pgxpool.New(ctx, connString)
+		config, err := pgxpool.ParseConfig(connString)
+		if err != nil {
+			logger.Fatal("parse postgres config", zap.Error(err))
+		}
+		if observability.Tracing || observability.Debug {
+			config.ConnConfig.Tracer = observability.QueryTracer{Logger: logger}
+		}
+		connPool, err := pgxpool.NewWithConfig(ctx, config)
 		if err != nil {
 			logger.Fatal("Unable to connect to DB", zap.Error(err))
 		}

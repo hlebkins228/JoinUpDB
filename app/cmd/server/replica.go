@@ -19,7 +19,7 @@ func readOnly(primary, replica *pgxpool.Pool) echo.MiddlewareFunc {
 			default:
 				return c.JSON(http.StatusForbidden, dto.Msg{Msg: "read-only instance"})
 			}
-			if primary != nil && c.Path() != "/ready" && !caughtUp(c.Request().Context(), primary, replica) {
+			if primary != nil && c.Path() != "/ready" && c.Path() != "/metrics" && !caughtUp(c.Request().Context(), primary, replica) {
 				return c.JSON(http.StatusServiceUnavailable, dto.Msg{Msg: "replica unavailable or behind primary"})
 			}
 			return next(c)

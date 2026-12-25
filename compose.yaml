@@ -6,6 +6,7 @@ x-server: &server
       condition: service_completed_successfully
   volumes:
     - jwt:/shared:ro
+    - app_logs:/logs
   command: [sh, -ec, 'export JWT_SECRET="$${JWT_SECRET:-$$(cat /shared/jwt)}"; exec ./server']
   healthcheck:
     test: ["CMD", "./server", "ready"]
@@ -91,18 +92,21 @@ services:
       POSTGRES_USER: joinup_user
       POSTGRES_PASSWORD: user
       SERVER_PORT: "8080"
+      LOG_FILE: /logs/app.log
 
   app-read-1:
     <<: *server
     environment:
       <<: *reader
       SERVER_PORT: "8081"
+      LOG_FILE: /logs/app-read-1.log
 
   app-read-2:
     <<: *server
     environment:
       <<: *reader
       SERVER_PORT: "8082"
+      LOG_FILE: /logs/app-read-2.log
 
   app-mirror:
     <<: *server
@@ -112,8 +116,44 @@ services:
     environment:
       <<: *reader
       SERVER_PORT: "8083"
+      LOG_FILE: /logs/app-mirror.log
       POSTGRES_HOST: db-replica
       PRIMARY_HOST: db
+
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  loki:
+    image: grafana/loki:3.6.3
+    command: [-config.file=/etc/loki/joinup.yaml]
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/joinup.yaml:ro
+      - loki_data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.12.2
+    command: [run, --storage.path=/var/lib/alloy, /etc/alloy/config.alloy]
+    depends_on:
+      - loki
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - app_logs:/logs:ro
+      - alloy_data:/var/lib/alloy
+
+  grafana:
+    image: grafana/grafana:12.3.3
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:${JOINUP_PORT:-8080}/monitoring/
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/joinup.json
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - ./monitoring/datasources.yaml:/etc/grafana/provisioning/datasources/joinup.yaml:ro
+      - ./monitoring/dashboards.yaml:/etc/grafana/provisioning/dashboards/joinup.yaml:ro
+      - ./monitoring/joinup.json:/etc/grafana/dashboards/joinup.json:ro
+      - grafana_data:/var/lib/grafana
 
   adminer:
     image: adminer:5.5.1-standalone
@@ -138,3 +178,8 @@ volumes:
   replica_data:
   jwt:
   replication:
+  app_logs:
+  prometheus_data:
+  loki_data:
+  alloy_data:
+  grafana_data:

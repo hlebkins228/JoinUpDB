@@ -10,7 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"gopkg.in/natefinch/lumberjack.v2"
 
 	"JoinUp/internal/controller"
 	"JoinUp/internal/controller/handlers"
@@ -76,6 +79,14 @@ func main() {
 	logger, err := loggerCfg.Build()
 	if err != nil {
 		panic(err)
+	}
+	if path := os.Getenv("LOG_FILE"); path != "" {
+		file := &lumberjack.Logger{Filename: path, MaxSize: 32, MaxBackups: 2}
+		defer file.Close()
+		logger = logger.WithOptions(zap.WrapCore(func(core zapcore.Core) zapcore.Core {
+			encoder := zapcore.NewJSONEncoder(loggerCfg.EncoderConfig)
+			return zapcore.NewTee(core, zapcore.NewCore(encoder, zapcore.AddSync(file), loggerCfg.Level))
+		}))
 	}
 	defer logger.Sync()
 
@@ -196,6 +207,7 @@ func main() {
 	if reader != nil {
 		server.Use(reader)
 	}
+	server.GET("/metrics", echo.WrapHandler(promhttp.Handler()))
 	server.GET("/ready", func(c *echo.Context) error {
 		ctx, cancel := context.WithTimeout(c.Request().Context(), 2*time.Second)
 		defer cancel()

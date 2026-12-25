@@ -1,0 +1,15 @@
+loki.source.file "joinup" {
+  targets = [
+    { __path__ = "/logs/app.log", instance = "app", job = "joinup" },
+    { __path__ = "/logs/app-read-1.log", instance = "app-read-1", job = "joinup" },
+    { __path__ = "/logs/app-read-2.log", instance = "app-read-2", job = "joinup" },
+    { __path__ = "/logs/app-mirror.log", instance = "app-mirror", job = "joinup" },
+  ]
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

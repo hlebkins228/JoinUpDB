@@ -1,9 +1,14 @@
 package middleware
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	echoMiddleware "github.com/labstack/echo/v5/middleware"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"go.uber.org/zap"
 )
 
@@ -23,6 +28,11 @@ func RequestID() echo.MiddlewareFunc {
 	})
 }
 
+var requestDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
+	Name: "joinup_http_request_duration_seconds",
+	Help: "API request duration in seconds.",
+}, []string{"status"})
+
 func RequestLogger(logger *zap.Logger) echo.MiddlewareFunc {
 	return echoMiddleware.RequestLoggerWithConfig(echoMiddleware.RequestLoggerConfig{
 		LogLatency:       true,
@@ -37,6 +47,12 @@ func RequestLogger(logger *zap.Logger) echo.MiddlewareFunc {
 		LogResponseSize:  true,
 		HandleError:      true,
 		LogValuesFunc: func(c *echo.Context, v echoMiddleware.RequestLoggerValues) error {
+			if c.Path() == "/metrics" {
+				return nil
+			}
+			if strings.HasPrefix(c.Request().URL.Path, "/api/") {
+				requestDuration.WithLabelValues(strconv.Itoa(v.Status)).Observe(v.Latency.Seconds())
+			}
 			fields := []zap.Field{
 				zap.String("method", v.Method),
 				zap.String("uri", v.URI),

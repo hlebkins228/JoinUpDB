@@ -149,3 +149,7 @@ coverage:
 
 test-ci:
 	bash tests/ci.sh
+
+.PHONY: check-go
+check-go:
+	@bash scripts/check-go.sh

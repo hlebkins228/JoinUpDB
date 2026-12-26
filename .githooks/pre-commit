@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git ls-files -z -- app | git checkout-index --stdin -z --prefix="$snapshot/"
+make -C "$snapshot/app" check-go

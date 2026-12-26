@@ -70,36 +70,8 @@ func (h *ReviewHandler) CreateReview(c *echo.Context) error {
 		author = &dto.ReviewAuthor{ID: user.ID, Name: user.Name, AvatarID: user.AvatarID}
 	}
 	resp, err := h.reviewSvc.CreateReview(c.Request().Context(), req.EventID, *userID, req.Rating, req.Text)
-	if errors.Is(err, exceptions.ErrInvalidPayload) {
-		h.logger.Info("error on create review: invalid payload", zap.Error(err))
-		if apiVersion(c) == "v2" {
-			return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
-		}
-		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: err.Error()})
-	}
-	if errors.Is(err, exceptions.ErrNotFound) {
-		h.logger.Info("error on create review: event not found", zap.Error(err))
-		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
-	}
-	if errors.Is(err, exceptions.ErrEventNotPassed) {
-		h.logger.Info("error on create review: event not passed", zap.Error(err))
-		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: err.Error()})
-	}
-	if errors.Is(err, exceptions.ErrNotParticipant) {
-		h.logger.Info("error on create review: user is not a participant", zap.Error(err))
-		return c.JSON(http.StatusForbidden, dto.Msg{Msg: err.Error()})
-	}
-	if errors.Is(err, exceptions.ErrOrganizerCannotReview) {
-		h.logger.Info("error on create review: organizer cannot review own event", zap.Error(err))
-		return c.JSON(http.StatusForbidden, dto.Msg{Msg: err.Error()})
-	}
-	if errors.Is(err, exceptions.ErrAlreadyExists) {
-		h.logger.Info("error on create review: review already exists", zap.Error(err))
-		return c.JSON(http.StatusConflict, dto.Msg{Msg: err.Error()})
-	}
 	if err != nil {
-		h.logger.Error("error on create review", zap.Error(err))
-		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+		return h.createReviewError(c, err)
 	}
 
 	response := dto.ReviewFromModel(resp)
@@ -151,4 +123,37 @@ func (h *ReviewHandler) ListReviews(c *echo.Context) error {
 		return c.JSON(http.StatusOK, map[string][]dto.ReviewResponseV2{"reviews": reviews})
 	}
 	return c.JSON(http.StatusOK, response)
+}
+
+func (h *ReviewHandler) createReviewError(c *echo.Context, err error) error {
+	if errors.Is(err, exceptions.ErrInvalidPayload) {
+		h.logger.Info("error on create review: invalid payload", zap.Error(err))
+		if apiVersion(c) == "v2" {
+			return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: err.Error()})
+		}
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: err.Error()})
+	}
+	if errors.Is(err, exceptions.ErrNotFound) {
+		h.logger.Info("error on create review: event not found", zap.Error(err))
+		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
+	}
+	if errors.Is(err, exceptions.ErrEventNotPassed) {
+		h.logger.Info("error on create review: event not passed", zap.Error(err))
+		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: err.Error()})
+	}
+	if errors.Is(err, exceptions.ErrNotParticipant) {
+		h.logger.Info("error on create review: user is not a participant", zap.Error(err))
+		return c.JSON(http.StatusForbidden, dto.Msg{Msg: err.Error()})
+	}
+	if errors.Is(err, exceptions.ErrOrganizerCannotReview) {
+		h.logger.Info("error on create review: organizer cannot review own event", zap.Error(err))
+		return c.JSON(http.StatusForbidden, dto.Msg{Msg: err.Error()})
+	}
+	if errors.Is(err, exceptions.ErrAlreadyExists) {
+		h.logger.Info("error on create review: review already exists", zap.Error(err))
+		return c.JSON(http.StatusConflict, dto.Msg{Msg: err.Error()})
+	}
+	h.logger.Error("error on create review", zap.Error(err))
+	return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
+
 }

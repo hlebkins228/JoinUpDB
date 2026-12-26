@@ -53,20 +53,7 @@ func main() {
 		log.Fatalf("read config: %v", err)
 	}
 
-	var loggerCfg zap.Config
-	switch cfg.Logging.Type {
-	case settings.LoggerTypeProd:
-		loggerCfg = zap.NewProductionConfig()
-	case settings.LoggerTypeDev:
-		loggerCfg = zap.NewDevelopmentConfig()
-	default:
-		panic("invalid logger type")
-	}
-
-	logger, err := loggerCfg.Build()
-	if err != nil {
-		panic(err)
-	}
+	logger := newLogger(cfg.Logging.Type)
 	defer logger.Sync()
 
 	port := os.Getenv("SERVER_PORT")
@@ -114,33 +101,8 @@ func main() {
 		reviewRepo = &pgReviewRepo
 
 	case settings.DBTypeMongo:
-		connString := settings.ReadMongoConnectionConfig()
-		mongoClient, err := mongodriver.Connect(options.Client().ApplyURI(connString))
-		if err != nil {
-			logger.Fatal("Unable to connect to MongoDB", zap.Error(err))
-		}
+		mongoClient, dbName := connectMongo(ctx, logger)
 		defer mongoClient.Disconnect(ctx)
-
-		if err := mongoClient.Ping(ctx, nil); err != nil {
-			logger.Fatal("Unable to ping MongoDB", zap.Error(err))
-		}
-
-		dbName := os.Getenv("MONGO_DB")
-		if dbName == "" {
-			dbName = "join_up"
-		}
-
-		logger.Info("mongo db connection success")
-
-		if err := mongo.EnsureUserIndexes(ctx, mongoClient, dbName); err != nil {
-			logger.Fatal("Unable to ensure user indexes", zap.Error(err))
-		}
-		if err := mongo.EnsureReviewIndexes(ctx, mongoClient, dbName); err != nil {
-			logger.Fatal("Unable to ensure review indexes", zap.Error(err))
-		}
-		if err := mongo.EnsureCategories(ctx, mongoClient, dbName); err != nil {
-			logger.Fatal("Unable to ensure categories", zap.Error(err))
-		}
 
 		mgUow := mongo.NewUOW(mongoClient)
 		mgEventRepo := mongo.NewEventRepo(mongoClient, dbName)
@@ -176,4 +138,53 @@ func main() {
 	}
 
 	logger.Info("server stop")
+}
+
+func newLogger(kind settings.LoggerType) *zap.Logger {
+	var loggerCfg zap.Config
+	switch kind {
+	case settings.LoggerTypeProd:
+		loggerCfg = zap.NewProductionConfig()
+	case settings.LoggerTypeDev:
+		loggerCfg = zap.NewDevelopmentConfig()
+	default:
+		panic("invalid logger type")
+	}
+
+	logger, err := loggerCfg.Build()
+	if err != nil {
+		panic(err)
+	}
+	return logger
+}
+
+func connectMongo(ctx context.Context, logger *zap.Logger) (*mongodriver.Client, string) {
+	connString := settings.ReadMongoConnectionConfig()
+	mongoClient, err := mongodriver.Connect(options.Client().ApplyURI(connString))
+	if err != nil {
+		logger.Fatal("Unable to connect to MongoDB", zap.Error(err))
+	}
+
+	if err := mongoClient.Ping(ctx, nil); err != nil {
+		logger.Fatal("Unable to ping MongoDB", zap.Error(err))
+	}
+
+	dbName := os.Getenv("MONGO_DB")
+	if dbName == "" {
+		dbName = "join_up"
+	}
+
+	logger.Info("mongo db connection success")
+
+	if err := mongo.EnsureUserIndexes(ctx, mongoClient, dbName); err != nil {
+		logger.Fatal("Unable to ensure user indexes", zap.Error(err))
+	}
+	if err := mongo.EnsureReviewIndexes(ctx, mongoClient, dbName); err != nil {
+		logger.Fatal("Unable to ensure review indexes", zap.Error(err))
+	}
+	if err := mongo.EnsureCategories(ctx, mongoClient, dbName); err != nil {
+		logger.Fatal("Unable to ensure categories", zap.Error(err))
+	}
+
+	return mongoClient, dbName
 }

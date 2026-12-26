@@ -259,7 +259,7 @@ func (h *EventHandler) ListCategories(c *echo.Context) error {
 // @Router /api/v1/events/{id} [put]
 func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 	userID, role, err := h.UserFromContext(c)
-	if userID == nil || role == "" || err != nil {
+	if userID == nil {
 		return err
 	}
 
@@ -286,7 +286,11 @@ func (h *EventHandler) UpdateEvent(c *echo.Context) error {
 		req.CategoryIDs = []int{}
 	}
 
-	err = h.eventSvc.UpdateEvent(c.Request().Context(), req.ToModel(), req.CategoryIDs)
+	return h.updateEvent(c, req)
+}
+
+func (h *EventHandler) updateEvent(c *echo.Context, req dto.UpdateEventRequest) error {
+	err := h.eventSvc.UpdateEvent(c.Request().Context(), req.ToModel(), req.CategoryIDs)
 	if errors.Is(err, exceptions.ErrNotExists) {
 		h.logger.Info("error on update event: reference not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -424,7 +428,7 @@ func (h *EventHandler) LeaveEvent(c *echo.Context) error {
 // @Router /api/v1/events/{id}/images [post]
 func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 	userID, role, err := h.UserFromContext(c)
-	if userID == nil || role == "" || err != nil {
+	if userID == nil {
 		return err
 	}
 
@@ -442,6 +446,10 @@ func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 		return err
 	}
 
+	return h.uploadEventImage(c, req.ID)
+}
+
+func (h *EventHandler) uploadEventImage(c *echo.Context, eventID int) error {
 	fileHeader, err := c.FormFile("image")
 	if err != nil {
 		fileHeader, err = c.FormFile("file")
@@ -464,7 +472,7 @@ func (h *EventHandler) UploadEventImage(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 
-	imageID, err := h.eventSvc.UploadEventImage(c.Request().Context(), req.ID, fileHeader.Filename, data)
+	imageID, err := h.eventSvc.UploadEventImage(c.Request().Context(), eventID, fileHeader.Filename, data)
 	if errors.Is(err, exceptions.ErrNotFound) {
 		h.logger.Info("error on upload event image: event not found", zap.Error(err))
 		return c.JSON(http.StatusNotFound, dto.Msg{Msg: err.Error()})
@@ -529,7 +537,7 @@ func (h *EventHandler) AddEventCategories(c *echo.Context) error {
 
 func (h *EventHandler) addEventCategories(c *echo.Context, eventID int, categoryIDs []int) error {
 	userID, role, err := h.UserFromContext(c)
-	if userID == nil || role == "" || err != nil {
+	if userID == nil {
 		return err
 	}
 
@@ -579,7 +587,7 @@ func (h *EventHandler) addEventCategories(c *echo.Context, eventID int, category
 // @Router /api/v1/events/{id} [delete]
 func (h *EventHandler) DeleteEvent(c *echo.Context) error {
 	userID, role, err := h.UserFromContext(c)
-	if userID == nil || role == "" || err != nil {
+	if userID == nil {
 		return err
 	}
 

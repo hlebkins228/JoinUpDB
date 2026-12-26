@@ -53,33 +53,8 @@ func (s *ReviewService) CreateReview(
 	}
 	defer s.uow.Rollback(ctx)
 
-	event, err := s.eventRepo.GetEvent(ctx, eventID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: no event with id = %d", exceptions.ErrNotFound, eventID)
-	}
-	if err != nil {
+	if err := s.checkReviewAuthor(ctx, eventID, authorID); err != nil {
 		return nil, err
-	}
-	if event.Deleted {
-		return nil, fmt.Errorf("%w: event with id = %d is deleted", exceptions.ErrNotFound, eventID)
-	}
-
-	if event.EventTime.UTC().After(time.Now().UTC()) {
-		return nil, fmt.Errorf("%w: event id = %d is in the future", exceptions.ErrEventNotPassed, eventID)
-	}
-
-	if event.CreatorID == authorID {
-		return nil, fmt.Errorf("%w: user id = %d is organizer of event id = %d",
-			exceptions.ErrOrganizerCannotReview, authorID, eventID)
-	}
-
-	exists, err := s.reviewRepo.ExistsByEventAndAuthor(ctx, eventID, authorID)
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		return nil, fmt.Errorf("%w: review by user id = %d for event id = %d already exists",
-			exceptions.ErrAlreadyExists, authorID, eventID)
 	}
 
 	review := &models.Review{
@@ -120,4 +95,37 @@ func (s *ReviewService) ListReviews(ctx context.Context, eventID int) (*ReviewLi
 	}
 
 	return &ReviewList{Reviews: reviews}, nil
+}
+
+func (s *ReviewService) checkReviewAuthor(ctx context.Context, eventID, authorID int) error {
+	event, err := s.eventRepo.GetEvent(ctx, eventID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("%w: no event with id = %d", exceptions.ErrNotFound, eventID)
+	}
+	if err != nil {
+		return err
+	}
+	if event.Deleted {
+		return fmt.Errorf("%w: event with id = %d is deleted", exceptions.ErrNotFound, eventID)
+	}
+
+	if event.EventTime.UTC().After(time.Now().UTC()) {
+		return fmt.Errorf("%w: event id = %d is in the future", exceptions.ErrEventNotPassed, eventID)
+	}
+
+	if event.CreatorID == authorID {
+		return fmt.Errorf("%w: user id = %d is organizer of event id = %d",
+			exceptions.ErrOrganizerCannotReview, authorID, eventID)
+	}
+
+	exists, err := s.reviewRepo.ExistsByEventAndAuthor(ctx, eventID, authorID)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("%w: review by user id = %d for event id = %d already exists",
+			exceptions.ErrAlreadyExists, authorID, eventID)
+	}
+
+	return nil
 }

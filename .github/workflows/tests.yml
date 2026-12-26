@@ -9,7 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  check-go:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: make -C app check-go
+
   tests:
+    needs: check-go
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:

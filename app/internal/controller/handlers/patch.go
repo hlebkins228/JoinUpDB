@@ -59,6 +59,10 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 	if err := decoder.Decode(&fields); err != nil {
 		return c.JSON(http.StatusBadRequest, dto.Msg{Msg: getBindMsg(err)})
 	}
+	return h.applyEventPatch(c, patch)
+}
+
+func (h *EventHandler) applyEventPatch(c *echo.Context, patch map[string]json.RawMessage) error {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id < 1 {
 		return c.JSON(http.StatusUnprocessableEntity, dto.Msg{Msg: "invalid event id"})
@@ -78,6 +82,10 @@ func (h *EventHandler) PatchEvent(c *echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, dto.Msg{Msg: MsgInternalServerError})
 	}
 	event := dto.EventFromModel(model)
+	return h.mergeEventPatch(c, event, patch)
+}
+
+func (h *EventHandler) mergeEventPatch(c *echo.Context, event *dto.EventResponse, patch map[string]json.RawMessage) error {
 	categoryIDs := make([]int, 0, len(event.Categories))
 	for _, category := range event.Categories {
 		categoryIDs = append(categoryIDs, category.ID)

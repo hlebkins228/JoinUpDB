@@ -294,28 +294,7 @@ func (r *EventRepo) SearchEvents(ctx context.Context, filter models.EventSearchF
 		return nil, err
 	}
 
-	query := bson.M{"deleted": false}
-
-	if filter.Name != nil && *filter.Name != "" {
-		query["name"] = bson.M{"$regex": *filter.Name, "$options": "i"}
-	}
-	if filter.City != nil && *filter.City != "" {
-		query["city"] = *filter.City
-	}
-	if filter.EventFrom != nil || filter.EventTo != nil {
-		dateFilter := bson.M{}
-		if filter.EventFrom != nil {
-			dateFilter["$gte"] = *filter.EventFrom
-		}
-		if filter.EventTo != nil {
-			dateFilter["$lte"] = *filter.EventTo
-		}
-		query["event_date"] = dateFilter
-	}
-	if len(filter.CategoryIDs) > 0 {
-		query["categories._id"] = bson.M{"$all": filter.CategoryIDs}
-	}
-
+	query := eventSearchQuery(filter)
 	opts := options.Find().SetSort(bson.D{bson.E{Key: "event_date", Value: 1}, bson.E{Key: "_id", Value: 1}})
 
 	cursor, err := r.collection(eventsCollection).Find(ctx, query, opts)
@@ -426,4 +405,30 @@ func (r *EventRepo) ListCategories(ctx context.Context) ([]*models.Category, err
 	}
 
 	return categories, nil
+}
+
+func eventSearchQuery(filter models.EventSearchFilter) bson.M {
+	query := bson.M{"deleted": false}
+
+	if filter.Name != nil && *filter.Name != "" {
+		query["name"] = bson.M{"$regex": *filter.Name, "$options": "i"}
+	}
+	if filter.City != nil && *filter.City != "" {
+		query["city"] = *filter.City
+	}
+	if filter.EventFrom != nil || filter.EventTo != nil {
+		dateFilter := bson.M{}
+		if filter.EventFrom != nil {
+			dateFilter["$gte"] = *filter.EventFrom
+		}
+		if filter.EventTo != nil {
+			dateFilter["$lte"] = *filter.EventTo
+		}
+		query["event_date"] = dateFilter
+	}
+	if len(filter.CategoryIDs) > 0 {
+		query["categories._id"] = bson.M{"$all": filter.CategoryIDs}
+	}
+
+	return query
 }

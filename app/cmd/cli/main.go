@@ -317,32 +317,13 @@ func promptEventPayload() (*eventRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	locationName, err := promptString("Location name", false)
-	if err != nil {
-		return nil, err
-	}
-	longitude, err := promptFloat("Longitude")
-	if err != nil {
-		return nil, err
-	}
-	latitude, err := promptFloat("Latitude")
-	if err != nil {
-		return nil, err
-	}
-	address, err := promptString("Address", false)
+	location, err := promptEventLocation()
 	if err != nil {
 		return nil, err
 	}
 	imageID, err := promptOptionalInt("Image ID (optional)")
 	if err != nil {
 		return nil, err
-	}
-
-	location := &eventLocation{
-		Name:      locationName,
-		Longitude: &longitude,
-		Latitude:  &latitude,
-		Address:   address,
 	}
 
 	return &eventRequest{
@@ -514,4 +495,29 @@ func waitForEnter() {
 
 func clearScreen() {
 	fmt.Print("\033[H\033[2J")
+}
+
+func promptEventLocation() (*eventLocation, error) {
+	locationName, err := promptString("Location name", false)
+	if err != nil {
+		return nil, err
+	}
+	longitude, err := promptFloat("Longitude")
+	if err != nil {
+		return nil, err
+	}
+	latitude, err := promptFloat("Latitude")
+	if err != nil {
+		return nil, err
+	}
+	address, err := promptString("Address", false)
+	if err != nil {
+		return nil, err
+	}
+	return &eventLocation{
+		Name:      locationName,
+		Longitude: &longitude,
+		Latitude:  &latitude,
+		Address:   address,
+	}, nil
 }

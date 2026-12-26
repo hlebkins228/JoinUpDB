@@ -47,14 +47,8 @@ func (s *EventService) CreateEvent(ctx context.Context, event models.Event, user
 		return 0, fmt.Errorf("%w: creator with such id not found, creator_id=%d", exceptions.ErrNotExists, event.CreatorID)
 	}
 
-	if event.ImageID != nil {
-		ok, err := s.imageRepo.CheckExists(ctx, *event.ImageID)
-		if err != nil {
-			return 0, err
-		}
-		if !ok {
-			return 0, fmt.Errorf("%w: image with such id not found, image_id=%d", exceptions.ErrNotExists, *event.ImageID)
-		}
+	if err := s.prepareEventReferences(ctx, &event, nil); err != nil {
+		return 0, err
 	}
 
 	id, err := s.eventRepo.CreateEvent(ctx, &event)
@@ -94,33 +88,8 @@ func (s *EventService) UpdateEvent(ctx context.Context, event models.Event, cate
 		return fmt.Errorf("%w: event time must not be in the past", exceptions.ErrEventAlreadyPassed)
 	}
 
-	if event.ImageID != nil {
-		ok, err := s.imageRepo.CheckExists(ctx, *event.ImageID)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return fmt.Errorf("%w: image with such id not found, image_id=%d", exceptions.ErrNotExists, *event.ImageID)
-		}
-	}
-
-	if categoryIDs != nil {
-		categories, err := s.eventRepo.ListCategories(ctx)
-		if err != nil {
-			return err
-		}
-		byID := make(map[int]*models.Category, len(categories))
-		for _, category := range categories {
-			byID[category.ID] = category
-		}
-		event.Categories = make([]models.Category, 0, len(categoryIDs))
-		for _, id := range categoryIDs {
-			category, ok := byID[id]
-			if !ok {
-				return fmt.Errorf("%w: category with id = %d not found", exceptions.ErrNotExists, id)
-			}
-			event.Categories = append(event.Categories, *category)
-		}
+	if err := s.prepareEventReferences(ctx, &event, categoryIDs); err != nil {
+		return err
 	}
 
 	event.UpdatedAt = now
@@ -263,4 +232,37 @@ func (s *EventService) ListCategories(ctx context.Context) ([]*models.Category, 
 
 func eventAlreadyPassed(eventTime time.Time) bool {
 	return eventTime.UTC().Before(time.Now().UTC())
+}
+
+func (s *EventService) prepareEventReferences(ctx context.Context, event *models.Event, categoryIDs []int) error {
+	if event.ImageID != nil {
+		ok, err := s.imageRepo.CheckExists(ctx, *event.ImageID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return fmt.Errorf("%w: image with such id not found, image_id=%d", exceptions.ErrNotExists, *event.ImageID)
+		}
+	}
+
+	if categoryIDs != nil {
+		categories, err := s.eventRepo.ListCategories(ctx)
+		if err != nil {
+			return err
+		}
+		byID := make(map[int]*models.Category, len(categories))
+		for _, category := range categories {
+			byID[category.ID] = category
+		}
+		event.Categories = make([]models.Category, 0, len(categoryIDs))
+		for _, id := range categoryIDs {
+			category, ok := byID[id]
+			if !ok {
+				return fmt.Errorf("%w: category with id = %d not found", exceptions.ErrNotExists, id)
+			}
+			event.Categories = append(event.Categories, *category)
+		}
+	}
+
+	return nil
 }

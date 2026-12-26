@@ -89,44 +89,7 @@ func (r *UserRepo) GetUser(ctx context.Context, id int) (*models.User, error) {
 		user.JoinedEventsCount = int(joinedCount)
 	}
 
-	// organizer reviews: find events created by this user, then count reviews for those events
-	var creatorEventIDs []int
-	cursor, err := r.collection("events").Find(ctx,
-		bson.M{"creator_id": id, "deleted": false},
-		options.Find().SetProjection(bson.M{"_id": 1}),
-	)
-	if err == nil {
-		var docs []struct {
-			ID int `bson:"_id"`
-		}
-		if err := cursor.All(ctx, &docs); err == nil {
-			for _, d := range docs {
-				creatorEventIDs = append(creatorEventIDs, d.ID)
-			}
-		}
-	}
-	if len(creatorEventIDs) > 0 {
-		if reviewCount, err := r.collection("reviews").CountDocuments(ctx,
-			bson.M{"event_id": bson.M{"$in": creatorEventIDs}}); err == nil {
-			user.OrganizerReviewsCount = int(reviewCount)
-		}
-
-		pipeline := mongo.Pipeline{
-			bson.D{bson.E{Key: "$match", Value: bson.M{"event_id": bson.M{"$in": creatorEventIDs}}}},
-			bson.D{bson.E{Key: "$group", Value: bson.M{"_id": nil, "avg": bson.M{"$avg": "$rating"}}}},
-		}
-		cursor, err := r.collection("reviews").Aggregate(ctx, pipeline)
-		if err == nil {
-			defer cursor.Close(ctx)
-			var result []struct {
-				Avg *float64 `bson:"avg"`
-			}
-			if cursor.All(ctx, &result) == nil && len(result) > 0 {
-				user.OrganizerRating = result[0].Avg
-			}
-		}
-	}
-
+	r.loadOrganizerReviews(ctx, user)
 	return user, nil
 }
 
@@ -181,4 +144,44 @@ func EnsureUserIndexes(ctx context.Context, client *mongo.Client, dbName string)
 		{Keys: bson.D{bson.E{Key: "login", Value: 1}}, Options: options.Index().SetUnique(true)},
 	})
 	return err
+}
+
+func (r *UserRepo) loadOrganizerReviews(ctx context.Context, user *models.User) {
+	// organizer reviews: find events created by this user, then count reviews for those events
+	var creatorEventIDs []int
+	cursor, err := r.collection("events").Find(ctx,
+		bson.M{"creator_id": user.ID, "deleted": false},
+		options.Find().SetProjection(bson.M{"_id": 1}),
+	)
+	if err == nil {
+		var docs []struct {
+			ID int `bson:"_id"`
+		}
+		if err := cursor.All(ctx, &docs); err == nil {
+			for _, d := range docs {
+				creatorEventIDs = append(creatorEventIDs, d.ID)
+			}
+		}
+	}
+	if len(creatorEventIDs) > 0 {
+		if reviewCount, err := r.collection("reviews").CountDocuments(ctx,
+			bson.M{"event_id": bson.M{"$in": creatorEventIDs}}); err == nil {
+			user.OrganizerReviewsCount = int(reviewCount)
+		}
+
+		pipeline := mongo.Pipeline{
+			bson.D{bson.E{Key: "$match", Value: bson.M{"event_id": bson.M{"$in": creatorEventIDs}}}},
+			bson.D{bson.E{Key: "$group", Value: bson.M{"_id": nil, "avg": bson.M{"$avg": "$rating"}}}},
+		}
+		cursor, err := r.collection("reviews").Aggregate(ctx, pipeline)
+		if err == nil {
+			defer cursor.Close(ctx)
+			var result []struct {
+				Avg *float64 `bson:"avg"`
+			}
+			if cursor.All(ctx, &result) == nil && len(result) > 0 {
+				user.OrganizerRating = result[0].Avg
+			}
+		}
+	}
 }

@@ -23,4 +23,3 @@ func GetUserRole(c *echo.Context) string {
 
 	return role
 }
-

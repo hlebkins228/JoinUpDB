@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 
@@ -69,18 +70,7 @@ func (r *v2Requests) validate(mediaType, ref string, invalidStatus, bodyStatus i
 				if err != nil {
 					return c.JSON(bodyStatus, dto.Msg{Msg: "invalid multipart form"})
 				}
-				fields := make(map[string]any, len(form.File)+len(form.Value))
-				for name := range form.Value {
-					fields[name] = nil
-				}
-				for name, files := range form.File {
-					if _, repeated := fields[name]; repeated || len(files) != 1 {
-						fields[name] = nil
-					} else {
-						fields[name] = files[0].Filename
-					}
-				}
-				value = fields
+				value = multipartFields(form)
 			} else {
 				var body bytes.Buffer
 				value, err = jsonschema.UnmarshalJSON(io.TeeReader(request.Body, &body))
@@ -96,4 +86,19 @@ func (r *v2Requests) validate(mediaType, ref string, invalidStatus, bodyStatus i
 			return next(c)
 		}
 	}
+}
+
+func multipartFields(form *multipart.Form) map[string]any {
+	fields := make(map[string]any, len(form.File)+len(form.Value))
+	for name := range form.Value {
+		fields[name] = nil
+	}
+	for name, files := range form.File {
+		if _, repeated := fields[name]; repeated || len(files) != 1 {
+			fields[name] = nil
+		} else {
+			fields[name] = files[0].Filename
+		}
+	}
+	return fields
 }

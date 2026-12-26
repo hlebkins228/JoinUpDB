@@ -52,7 +52,5 @@ func getBindMsg(err error) string {
 		return httpErr.Message
 	}
 
-	
-
 	return err.Error()
 }
